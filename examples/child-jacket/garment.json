@@ -1,0 +1,73 @@
+{
+  "id": "example-child-jacket",
+  "title": "示例童装夹克",
+  "titleParts": [
+    "示例童装",
+    "夹克"
+  ],
+  "size": "100 码练习款",
+  "feedbackTitle": "示例童装夹克 · 100 码",
+  "description": "合成纸样示例，包含翻领、双贴袋和松紧收口。",
+  "neckHelp": "颈围可按实际尺寸调整。",
+  "pdfName": "example-child-jacket-a0.pdf",
+  "photos": [
+    {
+      "label": "正面示意",
+      "generated": "flat-front",
+      "alt": "示例夹克正面示意图"
+    },
+    {
+      "label": "背面示意",
+      "generated": "flat-back",
+      "alt": "示例夹克背面示意图"
+    },
+    {
+      "label": "裁片示意",
+      "generated": "pieces",
+      "alt": "合成裁片与净样边"
+    }
+  ],
+  "printHelp": "PDF 为 A0 横向。选择 100% 实际大小，并核对 50 mm 校准框。纸样和人体比例用于演示，实物裁剪前用样布试穿。",
+  "sewing": [
+    "先完成贴袋和袋盖，合肩后平装袖山，再连续缝合袖底和侧缝。",
+    "将面领和底领相对缝外缘，留领根翻出。上领时对齐前中、两侧肩点与后中。",
+    "沿前中装拉链。袖口和下摆按对位记号拉齐后套入松紧。"
+  ],
+  "plaid": {
+    "width": 38,
+    "height": 47,
+    "firstX": 34,
+    "firstY": 38,
+    "baseColor": "#29313e",
+    "lineColor": "#758197",
+    "warpGapMm": 4.2,
+    "weftGapMm": 5,
+    "warpWidthMm": 1.4,
+    "weftWidthMm": 1.6
+  },
+  "mannequin": {
+    "height": 980,
+    "shoulderWidth": 270,
+    "chestSize": 530,
+    "waistSize": 500,
+    "hipSize": 530,
+    "neckSize": 255
+  },
+  "material": {
+    "name": "中等挺度梭织面料",
+    "thicknessMm": 1.8,
+    "stiffness": 62,
+    "warp": 0.9,
+    "weft": 0.86,
+    "bias": 0.7,
+    "bendMin": 0.2,
+    "bendMax": 0.76,
+    "clearanceMm": 1.5,
+    "collarSupport": 0.76
+  },
+  "defaults": {
+    "pose": "lift",
+    "hemElastic": 82,
+    "cuffElastic": 78
+  }
+}

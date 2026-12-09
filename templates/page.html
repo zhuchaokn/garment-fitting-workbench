@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="$description">
+<title>$title · 版型工作台</title>
+<link rel="icon" href="./favicon.png" type="image/png">
+<link rel="stylesheet" href="./fit/fit.css">
+<link rel="stylesheet" href="./page.css">
+</head>
+<body>
+<header class="wrap top" id="top">
+  <a href="#top" class="brand"><img src="./favicon.png" alt="" width="23" height="23">版型工作台</a>
+  <nav aria-label="页面导航"><a href="#reference">样衣</a><a href="#fit">3D 试穿</a><a href="#papers">纸样与制作</a></nav>
+</header>
+<main class="wrap">
+  <section id="reference" aria-labelledby="garment-title">
+    <div class="hero">
+      <div class="hero-copy">
+        <p class="pretitle">$size · $version</p>
+        <h1 id="garment-title">$display_title</h1>
+        <p>$description</p>
+        <div class="hero-links"><a class="action" href="#fit">查看 3D 试穿</a><a href="#papers">纸样与下载 ↓</a></div>
+      </div>
+      <div class="gallery" data-gallery aria-label="样衣参考图">
+        $photos
+        <div class="photo-controls" hidden>
+          <button type="button" data-prev aria-label="上一张">←</button>
+          <div class="photo-tabs" aria-label="选择图片">$photo_buttons</div>
+          <button type="button" data-next aria-label="下一张">→</button>
+        </div>
+      </div>
+    </div>
+    <dl class="measurements" aria-label="成衣参考尺寸">$measurements</dl>
+  </section>
+  <section id="fit" class="page-section" aria-labelledby="fit-title">
+    <div class="page-heading"><h2 id="fit-title">3D 试穿</h2><span id="fit-version">$version</span></div>
+    $workbench
+  </section>
+  <section id="papers" class="page-section" aria-labelledby="papers-title">
+    <div class="page-heading"><h2 id="papers-title">纸样与制作</h2><a class="action" href="#print-help" download="$pdf_name" data-pdf>下载原寸纸样 ↓</a></div>
+    <div class="plates">$plates</div>
+    <div class="construction">
+      <article><h3 id="print-help">打印与试裁</h3><p>$print_help</p></article>
+      <article><h3>裁剪与缝制</h3><ol>$sewing</ol></article>
+    </div>
+  </section>
+</main>
+$note_dialog
+<dialog id="image-preview" aria-label="图片预览"><button type="button" aria-label="关闭图片预览" autofocus>×</button><img alt=""></dialog>
+<script id="pdf-data" type="application/octet-stream">$pdf_data</script>
+<script type="module" src="./page.js"></script>
+<script type="module" src="./fit/viewer.js"></script>
+<script type="module" src="./fit/assembly.js"></script>
+</body>
+</html>

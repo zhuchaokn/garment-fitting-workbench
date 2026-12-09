@@ -1,0 +1,108 @@
+from base64 import b64encode
+from html import escape
+from pathlib import Path
+from shutil import copy2, copytree
+from string import Template
+import json
+
+from .config import photo_path
+from .mesh import perimeter
+
+
+ROOT = Path(__file__).resolve().parents[1]
+PLATES = [
+    ("flat-front", "正面线稿"), ("flat-back", "背面线稿"), ("body", "衣身与门襟"),
+    ("sleeve", "袖片与袖口"), ("details", "翻领、口袋与收口"),
+]
+
+
+def render(file, **values):
+    return Template((ROOT / "templates" / file).read_text(encoding="utf-8")).substitute(values)
+
+
+def module(path, name, data):
+    export = "export default " if name is None else f"export const {name} = "
+    path.write_text(export + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
+
+
+def build_site(out, project, garment, pattern, mesh, report, pdf):
+    copytree(ROOT / "site", out, dirs_exist_ok=True)
+    module(out/"fit"/"pattern-data.js", None, mesh)
+    module(out/"project.js", "project", {key: garment[key] for key in ("id", "feedbackTitle", "plaid", "mannequin", "material", "defaults")})
+    release_input = json.dumps({key: garment[key] for key in ("id", "version", "plaid", "mannequin", "material", "defaults")},
+                               ensure_ascii=False, sort_keys=True)
+    from hashlib import sha256
+    revision = sha256((mesh["version"] + release_input).encode()).hexdigest()[:12]
+    module(out/"fit"/"release.js", "releases", [{"id": revision, "label": garment["version"]}])
+    with (out/"fit"/"release.js").open("a", encoding="utf-8") as stream:
+        stream.write("export const release = releases[0];\n")
+    (out/"validation.json").write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
+
+    form = {}
+    body = garment["mannequin"]
+    for key, name in (("shoulderWidth", "shoulder"), ("chestSize", "chest"), ("waistSize", "waist"),
+                      ("hipSize", "hip"), ("neckSize", "neck")):
+        cm = body[key] / 10
+        margins = {"neck": 3, "shoulder": 5}
+        margin = margins.get(name, 7)
+        form.update({f"{name}_value": f"{cm:g}", f"{name}_output": f"{cm:.1f}",
+                     f"{name}_min": f"{max(5,cm-margin):g}", f"{name}_max": f"{cm+margin:g}"})
+    for key, value in garment["defaults"].items():
+        if key != "pose":
+            form[key] = f"{value:g}"
+    for key in ("thicknessMm", "stiffness"):
+        form[key] = f"{garment['material'][key]:g}"
+    current = garment["defaults"]["pose"]
+    form.update(rest_selected=" selected" if current=="rest" else "", lift_selected=" selected" if current=="lift" else "")
+
+    photos, controls = [], []
+    for i, photo in enumerate(garment["photos"]):
+        label, alt = (escape(photo[key], quote=True) for key in ("label", "alt"))
+        if "generated" in photo:
+            key = photo["generated"]
+            preview = full = "generated/" + ("body" if key=="pieces" else key) + ".png"
+        else:
+            (out/"media").mkdir(exist_ok=True)
+            def copy(key, suffix):
+                source = photo_path(project, photo[key])
+                name = f"media/photo-{i+1}-{suffix}{source.suffix.lower()}"
+                copy2(source, out/name)
+                return name
+            full = copy("image", "full")
+            preview = copy("preview", "preview") if "preview" in photo else full
+        hidden = " hidden" if i else ""
+        loading = 'loading="lazy"' if i else 'fetchpriority="high"'
+        photos.append(f'<figure data-slide{hidden}><a href="{full}" data-image-preview="{alt}">'
+                      f'<img src="{preview}" alt="{alt}" {loading}></a>'
+                      f'<figcaption>{label}<a href="{full}" data-image-preview="{alt}">放大原图</a></figcaption></figure>')
+        controls.append(f'<button type="button" data-slide-to="{i}" aria-pressed="{str(i==0).lower()}">{label}</button>')
+
+    plates = []
+    for key, label in PLATES:
+        src = "generated/"+key+".png"
+        plates.append(f'<figure class="plate"><a href="{src}" data-image-preview="{label}">'
+                      f'<img src="{src}" alt="{label}" loading="lazy"></a><figcaption>{label}'
+                      f'<a href="{src}" download>下载 ↓</a></figcaption></figure>')
+    front = pattern["panels"]["front_left"]["edges"]
+    dimensions = [
+        ("衣身下摆净长", mesh["bands"]["hem"]["openingMm"]),
+        ("前中门襟净长", perimeter(front["zip"]["points"])),
+        ("肩缝长度", perimeter(front["shoulder"]["points"])),
+        ("单侧袖口开口", mesh["bands"]["cuff"]["openingMm"])
+    ]
+    version = escape(garment["version"])
+    (out/"index.html").write_text(render(
+        "page.html", title=escape(garment["title"]), version=version,
+        display_title="<wbr>".join(f"<span>{escape(part)}</span>" for part in garment.get("titleParts", [garment["title"]])),
+        description=escape(garment["description"], quote=True),
+        size=escape(garment["size"]),
+        photos="\n".join(photos), photo_buttons="".join(controls),
+        measurements="".join(f"<div><dt>{label}</dt><dd>{length/10:.1f} cm</dd></div>" for label,length in dimensions),
+        workbench=render("workbench.html", fallback="generated/flat-front.png", version=version,
+                         neck_help=escape(garment["neckHelp"]), body_height=f'{body["height"]/10:g}',
+                         material_name=escape(garment["material"]["name"]), **form),
+        pdf_data=b64encode(pdf.read_bytes()).decode("ascii"), pdf_name=escape(garment["pdfName"],quote=True),
+        plates="\n".join(plates), print_help=escape(garment["printHelp"]),
+        sewing="".join(f"<li>{escape(item)}</li>" for item in garment["sewing"]),
+        note_dialog=(ROOT/"templates"/"note-dialog.html").read_text(encoding="utf-8"),
+    ), encoding="utf-8")
