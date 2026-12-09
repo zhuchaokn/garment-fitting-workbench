@@ -25,18 +25,15 @@ python -m http.server 8791 --bind 127.0.0.1 --directory dist
 3. 先运行 `check`。修复对位、方向、长度或轮廓错误，再运行 `build`。
 4. 在浏览器复查穿着轮廓和分步缝制，下载纸样。剪样布试穿，按实物复核松量、肩线、袖长和过手量。
 
-[完整制作流程](docs/workflow.md) · [字段与坐标约定](docs/data-format.md) · [缝合自动检查](docs/seam-validation.md)
+[文档索引](docs/README.md) · [完整制作流程](docs/workflow.md) · [字段与坐标约定](docs/data-format.md) · [缝合自动检查](docs/seam-validation.md)
 
 ## 裁缝的自动化测试
 
 ```sh
 python -m workbench check examples/child-jacket/pattern.json --report seam-report.json
-python -m unittest discover -s tests -v
-python -m workbench build examples/child-jacket --out dist
-npm test
 ```
 
-`check` 在报表中逐条列出 A、B 侧净缝长、计划吃势和允许误差。长度不符、对位点错序、漏缝、重复缝合或轮廓有缺口时返回非零退出码。构建还会检查三角网格是否完整保留边界，Node 测试会让同一份网格在两种姿势下落稳并检查对应缝点。
+`check` 在报表中逐条列出 A、B 侧净缝长、计划吃势和允许误差。长度不符、对位点错序、漏缝、重复缝合或轮廓有缺口时返回非零退出码。构建还会检查三角网格是否完整保留边界，Node 测试会让同一份网格在两种姿势下落稳并检查对应缝点。维护者可按[开发与验证](docs/development.md)运行完整回归。
 
 **适用范围**。缝边检查能发现基础数据错误。面料手感、真实缝制工艺、整件布料自碰撞和真人合体性仍须验证。
 
