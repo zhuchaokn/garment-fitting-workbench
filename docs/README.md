@@ -8,3 +8,4 @@
 | 看懂缝合检查报告，复现剪口对位错误 | [缝合检查](seam-validation.md) |
 | 找构建、纸样、3D 试穿或缝制演示的代码 | [系统与代码地图](architecture/overview.md) |
 | 修改并验证工作台 | [开发与验证](development.md) |
+| 报告问题或提交 PR | [贡献指南](../CONTRIBUTING.md) |

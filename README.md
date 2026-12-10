@@ -1,14 +1,29 @@
 # Garment Fitting Workbench · 样衣试穿工作台
 
-用照片、人体尺寸、面料参数和纸样净边生成一个可分享的静态页面。页面包括参考图、可旋转的 3D 试穿、位置标注、分步平面缝制演示、线稿与 A0 原寸纸样。
+把参考照片、人体尺寸、面料参数和净样做成一个可分享的静态试穿页面。版师可以在打样前检查缝边和剪口，在同一页对照样衣、旋转试穿模型、逐步查看缝制工序，并下载 A0 原寸纸样。
 
-仓库附有一个数据合成的童装夹克示例。当前页面的 3D 装配、A0 排版和工序图接入了翻领拉链夹克；缝边检查器也可独立检查遵循同一格式的其他裁片。
+An open-source workbench for validating sewing patterns and building a static fitting page with a 3D preview, flat sewing diagrams, and full-scale printable patterns.
+
+[![CI](https://github.com/zhuchaokn/garment-fitting-workbench/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/zhuchaokn/garment-fitting-workbench/actions/workflows/verify.yml)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+[发布版本](https://github.com/zhuchaokn/garment-fitting-workbench/releases) · [使用文档](docs/README.md) · [反馈问题](https://github.com/zhuchaokn/garment-fitting-workbench/issues) · [参与贡献](CONTRIBUTING.md)
+
+## 功能
+
+- **参考图与 3D 试穿**。同页查看参考图和试穿效果，调整人台尺寸、姿势和面料挺度，按版型修订保存与复制试穿标注。
+- **缝边校验**。检查净缝长度与吃势、对位点顺序、裁片轮廓以及漏缝和重复缝合，可导出报告。
+- **纸样与制作**。逐步查看平面缝制示意，下载线稿和含缝份的 A0 原寸纸样。
+
+当前 3D 装配、A0 排版与缝制示意支持翻领拉链夹克。通用缝边检查可单独用于符合数据格式的其他衣型。合体性与面料表现仍需用样布试缝确认。
 
 ## 五分钟跑通
 
-需要 Python 3.10+。Node.js 20+ 仅用于运行 3D 自动测试；打开生成后的页面只需要普通静态 HTTP 服务和支持 WebGL 的浏览器。
+需要 Python 3.10+ 和支持 WebGL 的浏览器。以下命令适用于 macOS 和 Linux。Windows 可在 PowerShell 中用 `.venv\Scripts\Activate.ps1` 启用虚拟环境。
 
 ```sh
+git clone https://github.com/zhuchaokn/garment-fitting-workbench.git
+cd garment-fitting-workbench
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt
@@ -16,27 +31,30 @@ python -m workbench build examples/child-jacket --out dist
 python -m http.server 8791 --bind 127.0.0.1 --directory dist
 ```
 
-在浏览器打开 [http://127.0.0.1:8791/](http://127.0.0.1:8791/)。构建产物可部署到任意静态托管。A0 下载嵌入页面，托管端无需支持独立 PDF 文件上传。
+在浏览器打开 [http://127.0.0.1:8791/](http://127.0.0.1:8791/) 查看自带的童装夹克示例。把完整的 `dist` 目录上传到静态托管服务即可分享，页面内已包含 A0 下载。
 
-## 把自己的样衣做进去
+## 制作自己的样衣
 
-1. 复制 [示例目录](examples/child-jacket)，给新款设置独立的 `id`。在 `garment.json` 中填参考图、人体尺寸、纹理和面料预设。
-2. 用 `pattern.json` 填各裁片的净样轮廓、命名缝边、对位点、配对方向和需要保留的开口。
-3. 先运行 `check`。修复对位、方向、长度或轮廓错误，再运行 `build`。
-4. 在浏览器复查穿着轮廓和分步缝制，下载纸样。剪样布试穿，按实物复核松量、肩线、袖长和过手量。
-
-[文档索引](docs/README.md) · [完整制作流程](docs/workflow.md) · [字段与坐标约定](docs/data-format.md) · [缝合自动检查](docs/seam-validation.md)
-
-## 裁缝的自动化测试
+1. 复制[示例目录](examples/child-jacket)，在 `garment.json` 设置款式 ID、照片、人体尺寸、面料和纹理。
+2. 在 `pattern.json` 填写毫米净样、缝边方向、剪口对位和保留的开口。
+3. 用 `check` 校验缝边，再用 `build` 生成试穿页面。在浏览器复查、下载纸样并试缝。
 
 ```sh
 python -m workbench check examples/child-jacket/pattern.json --report seam-report.json
 ```
 
-`check` 在报表中逐条列出 A、B 侧净缝长、计划吃势和允许误差。长度不符、对位点错序、漏缝、重复缝合或轮廓有缺口时返回非零退出码。构建还会检查三角网格是否完整保留边界，Node 测试会让同一份网格在两种姿势下落稳并检查对应缝点。维护者可按[开发与验证](docs/development.md)运行完整回归。
+将示例纸样路径替换为自己的文件即可。检查失败时命令返回非零退出码，报告会标明对应裁片、边或接缝。[完整制作流程](docs/workflow.md) · [数据格式](docs/data-format.md) · [缝边检查说明](docs/seam-validation.md)
 
-**适用范围**。缝边检查能发现基础数据错误。面料手感、真实缝制工艺、整件布料自碰撞和真人合体性仍须验证。
+## 开发与贡献
+
+装好 Python 依赖和 Node.js 20+ 后，运行与 CI 相同的检查。
+
+```sh
+bash scripts/run_tests.sh
+```
+
+[贡献指南](CONTRIBUTING.md) · [开发与验证](docs/development.md) · [代码地图](docs/architecture/overview.md)
 
 ## 许可证
 
-本项目采用 [MIT](LICENSE)；内置的 Three.js r160 保留 [原版权与 MIT 许可](site/fit/three-license.txt)。示例图片由程序生成。项目目录里自行提供的照片和纸样依其原有权利管理。
+项目源码采用 MIT 许可证。内置 Three.js r160 保留其版权和 MIT 许可。示例参考图由程序生成，自行提供的照片、纸样和纹理依其原有权利管理。[项目许可证](LICENSE) · [Three.js 许可证](site/fit/three-license.txt)

@@ -58,6 +58,8 @@ html{scroll-behavior:smooth}
 .construction p,.construction ol{color:var(--sub);margin:7px 0 0}
 .construction ol{padding-left:1.3em}
 .construction li+li{margin-top:6px}
+.project-footer{display:flex;align-items:center;flex-wrap:wrap;gap:4px 20px;border-top:1px solid var(--line);padding-block:4px 20px;color:var(--sub);font-size:13px}
+.project-footer a{display:inline-flex;align-items:center;min-height:44px}
 @media(max-width:850px){
   .wrap{width:calc(100% - 36px)}
   .workbench{grid-template-columns:minmax(0,1fr) 215px}
