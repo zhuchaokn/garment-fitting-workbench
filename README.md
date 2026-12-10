@@ -9,6 +9,20 @@ An open-source workbench for validating sewing patterns and building a static fi
 
 [发布版本](https://github.com/zhuchaokn/garment-fitting-workbench/releases) · [使用文档](docs/README.md) · [反馈问题](https://github.com/zhuchaokn/garment-fitting-workbench/issues) · [参与贡献](CONTRIBUTING.md)
 
+## 在线演示
+
+**[打开轻页演示 · 格纹拉链夹克 100 码](https://lightpage.hqdx.store/p/24hb19dn/)**
+
+在线演示可以查看样衣、旋转 3D 试穿模型并下载纸样。下方截图来自仓库自带的童装夹克示例，用于展示当前工作台的界面。
+
+**3D 试穿** · 轻抬臂姿势、格纹布面和人台设置。
+
+![3D 试穿界面，格纹夹克穿在轻抬臂的人台上，右侧是姿势与灯光设置](docs/images/fitting.webp)
+
+**分步缝制** · 双层翻领的外缘车缝、留口和翻出示意。
+
+![平面缝制界面，第五步双层翻领展示外缘车缝和翻出后的领片](docs/images/sewing.webp)
+
 ## 功能
 
 - **参考图与 3D 试穿**。同页查看参考图和试穿效果，调整人台尺寸、姿势和面料挺度，按版型修订保存与复制试穿标注。
