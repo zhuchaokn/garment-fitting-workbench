@@ -13,7 +13,7 @@ An open-source workbench for validating sewing patterns and building a static fi
 
 **[打开轻页演示 · 格纹拉链夹克 100 码](https://lightpage.hqdx.store/p/24hb19dn/)**
 
-在线演示可以查看样衣、旋转 3D 试穿模型并下载纸样。下方截图来自仓库自带的童装夹克示例，用于展示当前工作台的界面。
+在线演示由轻页 LightPage 托管，可以查看样衣、旋转 3D 试穿模型并下载纸样。下方截图来自仓库自带的童装夹克示例，用于展示当前工作台的界面。
 
 **3D 试穿** · 轻抬臂姿势、格纹布面和人台设置。
 
@@ -45,7 +45,7 @@ python -m workbench build examples/child-jacket --out dist
 python -m http.server 8791 --bind 127.0.0.1 --directory dist
 ```
 
-在浏览器打开 [http://127.0.0.1:8791/](http://127.0.0.1:8791/) 查看自带的童装夹克示例。把完整的 `dist` 目录上传到静态托管服务即可分享，页面内已包含 A0 下载。
+在浏览器打开 [http://127.0.0.1:8791/](http://127.0.0.1:8791/) 查看自带的童装夹克示例。把完整的 `dist` 目录上传到静态托管服务即可分享，页面内已包含 A0 下载。想把自己的样衣发给同事试用，可以用轻页 LightPage 托管生成的页面。[轻页官网](https://lightpage.hqdx.store/)
 
 ## 制作自己的样衣
 
