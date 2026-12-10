@@ -28,13 +28,6 @@ function mountGallery(gallery){
 
 document.querySelectorAll('[data-gallery]').forEach(mountGallery);
 
-const pdfData=document.getElementById('pdf-data');
-if(pdfData){
-  const bytes=Uint8Array.from(atob(pdfData.textContent),character=>character.charCodeAt(0));
-  const documentUrl=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
-  for(const link of document.querySelectorAll('[data-pdf]'))link.href=documentUrl;
-}
-
 const imagePreview=document.getElementById('image-preview');
 if(imagePreview&&typeof imagePreview.showModal==='function'){
   const image=imagePreview.querySelector('img');

@@ -6,11 +6,13 @@ from shutil import copytree
 from subprocess import run
 import sys
 import unittest
+from unittest.mock import patch
 
 from PIL import Image
 
 from workbench.mesh import compile_pattern
 from workbench.pattern import InputError, validate
+from workbench.printouts import generate_ai, rectangle
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -107,12 +109,21 @@ class PatternTest(unittest.TestCase):
 
 
 class BuildTest(unittest.TestCase):
+    def test_numbered_artwork_for_multiple_sheets(self):
+        pieces = [(name, rectangle(720, 555), False) for name in ("Front", "Back")]
+        with TemporaryDirectory() as temp, patch("workbench.printouts.print_pieces", return_value=pieces):
+            files = generate_ai(Path(temp), "coat.ai", {"seamAllowanceMm": 8}, {})
+            self.assertEqual(files, ["coat-01.ai", "coat-02.ai"])
+            self.assertIn("(Front) Tx", (Path(temp)/files[0]).read_text())
+            self.assertIn("(Back) Tx", (Path(temp)/files[1]).read_text())
+
     def test_rebuild_with_user_photo_and_config(self):
         with TemporaryDirectory() as temp:
             project, output = Path(temp)/"inputs", Path(temp)/"site"
             copytree(EXAMPLE, project)
             body = json.loads((project/"garment.json").read_text())
-            body.update(title="配置测试", titleParts=["配置测试"])
+            body.update(title="配置测试", titleParts=["配置测试"], pdfName="旧版 100.pdf")
+            body.pop("aiName", None)
             body["mannequin"]["height"] = 1050
             body["material"] = {"preset":"soft-woven"}
             body["defaults"]["pose"] = "rest"
@@ -120,7 +131,7 @@ class BuildTest(unittest.TestCase):
             Image.new("RGB", (24, 24), "#405987").save(project/"photo.png")
             body["photos"] = [{"image": "photo.png", "label": "测试原图", "alt": "测试"}]
             (project/"garment.json").write_text(json.dumps(body))
-            command = [sys.executable, "-m", "workbench", "build", str(project), "--out", str(output)]
+            command = [sys.executable, "-m", "workbench", "build", str(project), "--out", str(output), "--json"]
             first = run(command, cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(first.returncode, 0, first.stderr)
             html = (output/"index.html").read_text()
@@ -134,6 +145,40 @@ class BuildTest(unittest.TestCase):
             self.assertTrue((output/"media"/"photo-1-full.png").is_file())
             self.assertIn('"stiffness":30', (output/"project.js").read_text())
             self.assertTrue(json.loads((output/"validation.json").read_text())["ok"])
+            result = json.loads(first.stdout)
+            self.assertTrue(result["ok"])
+            manifest = json.loads((output/result["manifest"]).read_text())
+            self.assertEqual(manifest["web"], "index.html")
+            self.assertEqual(manifest["artwork"]["sheetMm"], [1189, 841])
+            self.assertEqual(manifest["artwork"]["scale"], 1)
+            self.assertEqual(manifest["validation"]["seams"], 14)
+            asset, = manifest["artwork"]["files"]
+            self.assertEqual(asset, {"name": "旧版 100.ai", "path": "downloads/旧版 100.ai"})
+            artwork = (output/asset["path"]).read_bytes()
+            self.assertIn('href="downloads/%E6%97%A7%E7%89%88%20100.ai" download="旧版 100.ai"', html)
+            self.assertNotIn("pdf-data", html)
+            self.assertTrue(artwork.startswith(b"%!PS-Adobe-3.0 EPSF-3.0"))
+            self.assertIn(b"%%HiResBoundingBox: 0 0 3370.39370 2383.93701", artwork)
+            for layer in (b"Cut", b"Stitch", b"Marks", b"Labels"):
+                self.assertIn(b"(" + layer + b") Ln", artwork)
+            # The marks layer begins with the unscaled 50 mm square.
+            start = artwork.index(b"(Marks) Ln")
+            marks = [line for line in artwork[start:].splitlines() if line.endswith((b" m", b" L"))][:4]
+            points = [tuple(map(float, line.split()[:2])) for line in marks]
+            mm_per_pt = 25.4 / 72
+            self.assertAlmostEqual((points[1][0]-points[0][0])*mm_per_pt, 50, places=4)
+            self.assertAlmostEqual((points[1][1]-points[2][1])*mm_per_pt, 50, places=4)
+
+            portable = run(command + ["--text-assets"], cwd=ROOT, capture_output=True, text=True)
+            self.assertEqual(portable.returncode, 0, portable.stderr)
+            portable_asset, = json.loads(portable.stdout)["artwork"]["files"]
+            self.assertEqual(portable_asset["name"], asset["name"])
+            self.assertEqual(portable_asset["path"], asset["path"] + ".txt")
+            self.assertEqual((output/portable_asset["path"]).read_bytes(), artwork)
+            self.assertTrue((output/"LICENSE.txt").is_file())
+            self.assertFalse((output/asset["path"]).exists())
+            self.assertIn('.ai.txt" download="旧版 100.ai"', (output/"index.html").read_text())
+
             self.assertEqual(run(command, cwd=ROOT, capture_output=True).returncode, 0)
             self.assertEqual((output/"index.html").read_text(), html)
             pattern = json.loads((project/"pattern.json").read_text())
@@ -141,6 +186,7 @@ class BuildTest(unittest.TestCase):
             (project/"pattern.json").write_text(json.dumps(pattern))
             failed = run(command, cwd=ROOT, capture_output=True, text=True)
             self.assertNotEqual(failed.returncode, 0)
+            self.assertFalse(json.loads(failed.stdout)["ok"])
             self.assertIn("notch order mismatch", failed.stdout)
             self.assertEqual((output/"index.html").read_text(), html)
 

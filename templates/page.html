@@ -8,6 +8,7 @@
 <link rel="icon" href="./favicon.png" type="image/png">
 <link rel="stylesheet" href="./fit/fit.css">
 <link rel="stylesheet" href="./page.css">
+<link rel="alternate" href="./manifest.json" type="application/json" title="构建清单">
 </head>
 <body>
 <header class="wrap top" id="top">
@@ -39,7 +40,7 @@
     $workbench
   </section>
   <section id="papers" class="page-section" aria-labelledby="papers-title">
-    <div class="page-heading"><h2 id="papers-title">纸样与制作</h2><a class="action" href="#print-help" download="$pdf_name" data-pdf>下载原寸纸样 ↓</a></div>
+    <div class="page-heading"><h2 id="papers-title">纸样与制作</h2><div class="pattern-downloads">$downloads</div></div>
     <div class="plates">$plates</div>
     <div class="construction">
       <article><h3 id="print-help">打印与试裁</h3><p>$print_help</p></article>
@@ -49,12 +50,11 @@
 </main>
 <footer class="wrap project-footer">
   <a href="https://github.com/zhuchaokn/garment-fitting-workbench" target="_blank" rel="noopener">GitHub 源码 ↗</a>
-  <a href="./LICENSE" download>MIT 许可证</a>
+  <a href="./$license_file" download="LICENSE">MIT 许可证</a>
   <a href="https://lightpage.hqdx.store/" target="_blank" rel="noopener">用轻页发布 ↗</a>
 </footer>
 $note_dialog
 <dialog id="image-preview" aria-label="图片预览"><button type="button" aria-label="关闭图片预览" autofocus>×</button><img alt=""></dialog>
-<script id="pdf-data" type="application/octet-stream">$pdf_data</script>
 <script type="module" src="./page.js"></script>
 <script type="module" src="./fit/viewer.js"></script>
 <script type="module" src="./fit/assembly.js"></script>

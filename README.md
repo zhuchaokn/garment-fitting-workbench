@@ -1,8 +1,8 @@
 # Garment Fitting Workbench · 样衣试穿工作台
 
-把参考照片、人体尺寸、面料参数和净样做成一个可分享的静态试穿页面。版师可以在打样前检查缝边和剪口，在同一页对照样衣、旋转试穿模型、逐步查看缝制工序，并下载 A0 原寸纸样。
+把参考照片、人体尺寸、面料参数和净样做成一个可分享的静态试穿页面。版师可以在打样前检查缝边和剪口，在同一页对照样衣、旋转试穿模型、逐步查看缝制工序，并下载可编辑的 A0 Illustrator 纸样（`.ai`）。
 
-An open-source workbench for validating sewing patterns and building a static fitting page with a 3D preview, flat sewing diagrams, and full-scale printable patterns.
+An open-source workbench for validating sewing patterns and building a static fitting page with a 3D preview, flat sewing diagrams, and full-scale editable Illustrator patterns.
 
 [![CI](https://github.com/zhuchaokn/garment-fitting-workbench/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/zhuchaokn/garment-fitting-workbench/actions/workflows/verify.yml)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -27,7 +27,7 @@ An open-source workbench for validating sewing patterns and building a static fi
 
 - **参考图与 3D 试穿**。同页查看参考图和试穿效果，调整人台尺寸、姿势和面料挺度，按版型修订保存与复制试穿标注。
 - **缝边校验**。检查净缝长度与吃势、对位点顺序、裁片轮廓以及漏缝和重复缝合，可导出报告。
-- **纸样与制作**。逐步查看平面缝制示意，下载线稿和含缝份的 A0 原寸纸样。
+- **纸样与制作**。逐步查看平面缝制示意，下载线稿和含缝份的 A0 原寸 `.ai`。
 
 当前 3D 装配、A0 排版与缝制示意支持翻领拉链夹克。通用缝边检查可单独用于符合数据格式的其他衣型。合体性与面料表现仍需用样布试缝确认。
 
@@ -45,7 +45,7 @@ python -m workbench build examples/child-jacket --out dist
 python -m http.server 8791 --bind 127.0.0.1 --directory dist
 ```
 
-在浏览器打开 [http://127.0.0.1:8791/](http://127.0.0.1:8791/) 查看自带的童装夹克示例。把完整的 `dist` 目录上传到静态托管服务即可分享，页面内已包含 A0 下载。想把自己的样衣发给同事试用，可以用轻页 LightPage 托管生成的页面。[轻页官网](https://lightpage.hqdx.store/)
+在浏览器打开 [http://127.0.0.1:8791/](http://127.0.0.1:8791/) 查看自带的童装夹克示例。同一次构建会在 `dist` 生成网页、分层 `.ai` 和构建清单。页面可直接下载纸样。轻页托管使用 `--text-assets` 构建，浏览器下载名仍为 `.ai`。[自动化调用与发布](docs/workflow.md#6-脚本与-agent-调用) · [轻页官网](https://lightpage.hqdx.store/)
 
 ## 制作自己的样衣
 

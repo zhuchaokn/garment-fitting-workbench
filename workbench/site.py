@@ -1,11 +1,12 @@
-from base64 import b64encode
 from html import escape
 from pathlib import Path
 from shutil import copy2, copytree
 from string import Template
+from urllib.parse import quote
 import json
 
 from .config import photo_path
+from .illustrator import A0
 from .mesh import perimeter
 
 
@@ -25,9 +26,39 @@ def module(path, name, data):
     path.write_text(export + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
 
 
-def build_site(out, project, garment, pattern, mesh, report, pdf):
+def artwork_files(names, *, text_assets=False):
+    return [{"path": f"downloads/{name}{'.txt' if text_assets else ''}", "name": name} for name in names]
+
+
+def illustrator_links(files):
+    links = []
+    for i, asset in enumerate(files, 1):
+        label = "下载 Illustrator 纸样 (.ai)" if len(files) == 1 else f"下载 .ai · 第 {i} 张"
+        path, name = quote(asset["path"]), escape(asset["name"], quote=True)
+        links.append(f'<a class="action" href="{path}" download="{name}">{label} ↓</a>')
+    return "".join(links)
+
+
+def build_manifest(out, garment, revision, pattern_revision, reports, files):
+    manifest = {
+        "schemaVersion": 1,
+        "garment": {key: garment[key] for key in ("id", "title", "size", "version")},
+        "revision": revision,
+        "patternRevision": pattern_revision,
+        "unit": "mm",
+        "web": "index.html",
+        "artwork": {"format": "illustrator-eps", "scale": 1, "sheetMm": list(A0),
+                    "files": files},
+        "validation": {"path": "validation.json", "ok": reports["ok"], "seams": len(reports["seams"])},
+    }
+    (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
+    return manifest
+
+
+def build_site(out, project, garment, pattern, mesh, report, files, *, text_assets=False):
     copytree(ROOT / "site", out, dirs_exist_ok=True)
-    copy2(ROOT / "LICENSE", out / "LICENSE")
+    license_file = "LICENSE.txt" if text_assets else "LICENSE"
+    copy2(ROOT / "LICENSE", out / license_file)
     module(out/"fit"/"pattern-data.js", None, mesh)
     module(out/"project.js", "project", {key: garment[key] for key in ("id", "feedbackTitle", "plaid", "mannequin", "material", "defaults")})
     release_input = json.dumps({key: garment[key] for key in ("id", "version", "plaid", "mannequin", "material", "defaults")},
@@ -102,8 +133,9 @@ def build_site(out, project, garment, pattern, mesh, report, pdf):
         workbench=render("workbench.html", fallback="generated/flat-front.png", version=version,
                          neck_help=escape(garment["neckHelp"]), body_height=f'{body["height"]/10:g}',
                          material_name=escape(garment["material"]["name"]), **form),
-        pdf_data=b64encode(pdf.read_bytes()).decode("ascii"), pdf_name=escape(garment["pdfName"],quote=True),
+        downloads=illustrator_links(files), license_file=license_file,
         plates="\n".join(plates), print_help=escape(garment["printHelp"]),
         sewing="".join(f"<li>{escape(item)}</li>" for item in garment["sewing"]),
         note_dialog=(ROOT/"templates"/"note-dialog.html").read_text(encoding="utf-8"),
     ), encoding="utf-8")
+    return build_manifest(out, garment, revision, mesh["version"], report, files)
