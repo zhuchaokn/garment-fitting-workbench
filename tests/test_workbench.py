@@ -129,6 +129,7 @@ class BuildTest(unittest.TestCase):
             self.assertIn("配置测试", html)
             self.assertIn('href="https://github.com/zhuchaokn/garment-fitting-workbench"', html)
             self.assertIn('href="./LICENSE" download', html)
+            self.assertIn('href="https://lightpage.hqdx.store/"', html)
             self.assertEqual((output / "LICENSE").read_bytes(), (ROOT / "LICENSE").read_bytes())
             self.assertTrue((output/"media"/"photo-1-full.png").is_file())
             self.assertIn('"stiffness":30', (output/"project.js").read_text())
