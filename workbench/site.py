@@ -27,6 +27,7 @@ def module(path, name, data):
 
 def build_site(out, project, garment, pattern, mesh, report, pdf):
     copytree(ROOT / "site", out, dirs_exist_ok=True)
+    copy2(ROOT / "LICENSE", out / "LICENSE")
     module(out/"fit"/"pattern-data.js", None, mesh)
     module(out/"project.js", "project", {key: garment[key] for key in ("id", "feedbackTitle", "plaid", "mannequin", "material", "defaults")})
     release_input = json.dumps({key: garment[key] for key in ("id", "version", "plaid", "mannequin", "material", "defaults")},
