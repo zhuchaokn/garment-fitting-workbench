@@ -2,9 +2,9 @@ from math import cos, radians, sin
 from pathlib import Path
 
 from PIL import Image, ImageDraw
-from reportlab.pdfgen import canvas
 from shapely.geometry import Polygon, box
 
+from .illustrator import A0, IllustratorSheet
 from .mesh import panel_path
 from .pattern import InputError
 
@@ -41,11 +41,23 @@ def print_pieces(pattern, bands):
     return items
 
 
-def generate_pdf(path, pattern, bands):
-    width, height = 1189, 841
-    unit = 72 / 25.4
+def artwork_sheets(pattern, bands):
+    width, height = A0
     allowance = pattern["seamAllowanceMm"]
-    pieces = []
+    sources = {"Back x1": "back", "Front x2 mirrored": "front_left",
+               "Sleeve x2 mirrored": "sleeve_left", "Collar x2 on fold": "collar_left"}
+
+    def new_sheet(number):
+        sheet = IllustratorSheet()
+        sheet.label("GARMENT FITTING WORKBENCH / A0 CUTTING PATTERN", 20, 24, 17)
+        sheet.label(f"Actual size (1:1). Solid: cut. Dashed: stitch. Sheet {number}", 20, 38)
+        sheet.path("Marks", move(rectangle(50, 50), 20, height-73), closed=True)
+        sheet.label("50 mm", 34, height-46)
+        sheet.label(f"Seam allowance: {allowance:g} mm. Fold: 0 mm. Circles: match marks.", 88, height-42)
+        return sheet
+
+    sheets = [new_sheet(1)]
+    x, y, row = 20, 57, 0
     for label, points, fold in print_pieces(pattern, bands):
         seam = Polygon(points)
         cut = seam.buffer(allowance, join_style=2, mitre_limit=2)
@@ -53,69 +65,42 @@ def generate_pdf(path, pattern, bands):
             cut = cut.intersection(box(0, -height, width, height))
         if cut.is_empty or cut.geom_type != "Polygon":
             raise InputError(f"cannot generate a continuous cut outline for {label}")
-        pieces.append((label, seam, cut))
-    pdf = canvas.Canvas(str(path), pagesize=(width*unit, height*unit), invariant=True)
-    pdf.setTitle("Garment Fitting Workbench | A0 cut and seam lines")
-    printed_from = {"Back x1": "back", "Front x2 mirrored": "front_left",
-                    "Sleeve x2 mirrored": "sleeve_left", "Collar x2 on fold": "collar_left"}
-
-    def title(text, x, y, font=10):
-        pdf.setFont("Helvetica", font)
-        pdf.drawString(x*unit, (height-y)*unit, text)
-
-    def draw_page(number):
-        title("GARMENT FITTING WORKBENCH  /  A0 CUTTING PATTERN", 20, 24, 17)
-        title(f"Print at 100%. Solid: cut. Dashed: stitch. Check the 50 mm square.   Page {number}", 20, 38)
-        pdf.rect(20*unit, 23*unit, 50*unit, 50*unit)
-        title("50 mm", 34, height-46)
-        title(f"Default seam allowance: {allowance:g} mm. Fold edge: zero allowance. Small circles mark notches on the seam line.", 88, height-42)
-
-    def draw_poly(shape, dx, dy, dash):
-        pdf.setDash(*dash)
-        outline = list(shape.exterior.coords)
-        path = pdf.beginPath()
-        x, y = outline[0]
-        path.moveTo((x+dx)*unit, (height-y-dy)*unit)
-        for x, y in outline[1:]:
-            path.lineTo((x+dx)*unit, (height-y-dy)*unit)
-        path.close()
-        pdf.drawPath(path)
-
-    x, y, row, page = 20, 57, 0, 1
-    draw_page(page)
-    for label, seam, cut in pieces:
         left, top, right, bottom = cut.bounds
         w, h = right-left, bottom-top
         if w > width-40 or h > height-155:
-            raise InputError(f"{label} does not fit on a single A0 page")
-        if x+w>width-20:
-            x=20
-            y+=row+14
-            row=0
-        if y+h>height-90:
-            pdf.showPage()
-            page+=1
+            raise InputError(f"{label} does not fit on a single A0 sheet")
+        if x+w > width-20:
+            x, y, row = 20, y+row+14, 0
+        if y+h > height-90:
             x, y, row = 20, 57, 0
-            draw_page(page)
+            sheets.append(new_sheet(len(sheets)+1))
+        sheet = sheets[-1]
         dx, dy = x-left, y-top
-        pdf.setLineWidth(.65)
-        draw_poly(cut, dx, dy, ())
-        pdf.setLineWidth(.45)
-        draw_poly(seam, dx, dy, (4, 2))
-        if label in printed_from:
-            for edge in pattern["panels"][printed_from[label]]["edges"].values():
+        sheet.path("Cut", move(cut.exterior.coords, dx, dy), closed=True)
+        sheet.path("Stitch", move(seam.exterior.coords, dx, dy), closed=True)
+        if label in sources:
+            for edge in pattern["panels"][sources[label]]["edges"].values():
                 for notch in edge["notches"]:
                     i = notch["index"]
-                    if not 0 < i < len(edge["points"])-1:
-                        continue
-                    nx, ny = edge["points"][i]
-                    pdf.circle((nx+dx)*unit,(height-ny-dy)*unit,1.2*unit,stroke=1,fill=0)
-        mark=seam.representative_point()
-        title(label, mark.x+dx-8, mark.y+dy, 9)
-        x+=w+12
-        row=max(row,h)
-    pdf.save()
-    return page
+                    if 0 < i < len(edge["points"])-1:
+                        nx, ny = edge["points"][i]
+                        sheet.circle("Marks", nx+dx, ny+dy, 1.2)
+        mark = seam.representative_point()
+        sheet.label(label, mark.x+dx-8, mark.y+dy, 9)
+        x += w+12
+        row = max(row,h)
+    return sheets
+
+
+def generate_ai(directory, filename, pattern, bands, *, text_assets=False):
+    """Return the ordered Illustrator filenames for a validated pattern."""
+    directory.mkdir(parents=True, exist_ok=True)
+    sheets = artwork_sheets(pattern, bands)
+    stem = Path(filename).stem
+    files = [filename] if len(sheets) == 1 else [f"{stem}-{i:02d}.ai" for i in range(1,len(sheets)+1)]
+    for sheet, name in zip(sheets, files, strict=True):
+        sheet.write(directory / (name + ".txt" if text_assets else name))
+    return files
 
 
 def image_for(items, path, size=(850, 650)):

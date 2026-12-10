@@ -9,7 +9,7 @@
   "feedbackTitle": "示例童装夹克 · 100 码",
   "description": "合成纸样示例，包含翻领、双贴袋和松紧收口。",
   "neckHelp": "颈围可按实际尺寸调整。",
-  "pdfName": "example-child-jacket-a0.pdf",
+  "aiName": "example-child-jacket-a0.ai",
   "photos": [
     {
       "label": "正面示意",
@@ -27,7 +27,7 @@
       "alt": "合成裁片与净样边"
     }
   ],
-  "printHelp": "PDF 为 A0 横向。选择 100% 实际大小，并核对 50 mm 校准框。纸样和人体比例用于演示，实物裁剪前用样布试穿。",
+  "printHelp": "Illustrator 纸样 为 A0 横向。选择 100% 实际大小，并核对 50 mm 校准框。纸样和人体比例用于演示，实物裁剪前用样布试穿。",
   "sewing": [
     "先完成贴袋和袋盖，合肩后平装袖山，再连续缝合袖底和侧缝。",
     "将面领和底领相对缝外缘，留领根翻出。上领时对齐前中、两侧肩点与后中。",

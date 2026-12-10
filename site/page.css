@@ -34,6 +34,7 @@ html{scroll-behavior:smooth}
 .measurements dd{margin:0;font-size:clamp(14px,2vw,21px);font-weight:650}
 .page-section{padding-top:44px}
 .page-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
+.pattern-downloads{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
 .page-heading h2{font-family:"Songti SC","Noto Serif SC","SimSun",serif;font-size:clamp(29px,3.7vw,46px);line-height:1.12}
 #fit-version{font-size:14px;color:var(--sub)}
 .workbench{background:var(--paper);grid-template-columns:minmax(0,1fr) 270px}
@@ -82,6 +83,7 @@ html{scroll-behavior:smooth}
   .measurements div:nth-child(n+3){border-top:1px solid var(--line)}
   .measurements div:nth-child(3){border-left:0}
   .page-section{padding-top:30px}
+  #papers .page-heading{flex-wrap:wrap}
   .workbench{grid-template-columns:1fr}
   #viewport{min-height:365px;height:52vh;max-height:480px}
   .stage-footer span:last-child{display:none}

@@ -48,11 +48,17 @@ def load_config(project):
         raise InputError("garment.id must be a lowercase slug")
     data.setdefault("feedbackTitle", data["title"] + " · " + data["size"])
     data.setdefault("version", "V1")
-    data.setdefault("pdfName", data["id"] + "-a0.pdf")
-    for key in ("feedbackTitle", "version", "pdfName"):
+    if "aiName" not in data:
+        legacy = data.get("pdfName")
+        if isinstance(legacy, str) and legacy.lower().endswith(".pdf"):
+            data["aiName"] = legacy[:-4] + ".ai"
+        else:
+            data["aiName"] = data["id"] + "-a0.ai"
+    for key in ("feedbackTitle", "version", "aiName"):
         required(data, key, str, "garment")
-    if Path(data["pdfName"]).name != data["pdfName"] or not data["pdfName"].lower().endswith(".pdf"):
-        raise InputError("pdfName must be a PDF filename")
+    name = data["aiName"]
+    if not re.fullmatch(r"[^/\\:\x00-\x1f]+\.ai", name, re.IGNORECASE) or len(name.encode("utf-8")) > 180:
+        raise InputError("aiName must be a local .ai filename")
     if not all(isinstance(item, str) for item in required(data, "sewing", list, "garment")):
         raise InputError("garment.sewing must contain strings")
     if "titleParts" in data and not all(isinstance(part, str) for part in required(data, "titleParts", list, "garment")):

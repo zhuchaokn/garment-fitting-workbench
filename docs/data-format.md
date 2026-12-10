@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | `id` | 小写英文 slug | 浏览器本地标注命名空间，每款独立 |
 | `title`、`size`、`description` | 文本 | 页面标题、参考尺码与款式摘要 |
-| `version`、`pdfName` | 文本 | 可选版本标签和 A0 下载文件名 |
+| `version`、`aiName` | 文本 | 可选版本标签和 A0 下载文件名。缺省为款式 ID 加 `-a0.ai`。旧输入的 `pdfName` 仍可作为文件名来源，自动换成 `.ai` 后缀 |
 | `photos[]` | 数组 | 每项给 `image`、`label`、`alt`，可选 `preview`；技术示意可用 `generated` |
 | `printHelp`、`neckHelp`、`sewing[]` | 文本 | 打印说明、颈围说明和制作要点 |
 | `mannequin` | mm | `height` 身高、`shoulderWidth` 肩宽、`chestSize` 胸围、`waistSize` 腰围、`hipSize` 臀围、`neckSize` 颈围 |
