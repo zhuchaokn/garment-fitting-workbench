@@ -1,3 +1,4 @@
+from hashlib import sha256
 from html import escape
 from pathlib import Path
 from shutil import copy2, copytree
@@ -24,6 +25,16 @@ def render(file, **values):
 def module(path, name, data):
     export = "export default " if name is None else f"export const {name} = "
     path.write_text(export + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
+
+
+def build_release(out, anchor_revision, settings, *, previous=()):
+    fingerprint = json.dumps(settings, ensure_ascii=False, sort_keys=True)
+    revision = sha256((anchor_revision + fingerprint).encode()).hexdigest()[:12]
+    path = out/"fit"/"release.js"
+    module(path, "releases", [{"id": revision, "label": settings["version"]}, *previous])
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write("export const release = releases[0];\n")
+    return revision
 
 
 def artwork_files(names, *, text_assets=False):
@@ -61,13 +72,8 @@ def build_site(out, project, garment, pattern, mesh, report, files, *, text_asse
     copy2(ROOT / "LICENSE", out / license_file)
     module(out/"fit"/"pattern-data.js", None, mesh)
     module(out/"project.js", "project", {key: garment[key] for key in ("id", "feedbackTitle", "plaid", "mannequin", "material", "defaults")})
-    release_input = json.dumps({key: garment[key] for key in ("id", "version", "plaid", "mannequin", "material", "defaults")},
-                               ensure_ascii=False, sort_keys=True)
-    from hashlib import sha256
-    revision = sha256((mesh["version"] + release_input).encode()).hexdigest()[:12]
-    module(out/"fit"/"release.js", "releases", [{"id": revision, "label": garment["version"]}])
-    with (out/"fit"/"release.js").open("a", encoding="utf-8") as stream:
-        stream.write("export const release = releases[0];\n")
+    settings = {key: garment[key] for key in ("id", "version", "plaid", "mannequin", "material", "defaults")}
+    revision = build_release(out, mesh["version"], settings)
     (out/"validation.json").write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
 
     form = {}

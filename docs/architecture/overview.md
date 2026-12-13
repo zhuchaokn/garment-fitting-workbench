@@ -20,7 +20,8 @@
 | Illustrator 分层矢量写入 | [workbench/illustrator.py](../../workbench/illustrator.py) 的 `IllustratorSheet` |
 | 配置导出、反馈修订号、HTML 和构建清单 | [workbench/site.py](../../workbench/site.py) 的 `build_site()` 和 [templates/](../../templates/) |
 | 参考图切换和图片放大 | [site/page.js](../../site/page.js) |
-| 试穿交互、侧光、视角及标注 | [site/fit/viewer.js](../../site/fit/viewer.js) |
+| 试穿交互、侧光、视角及标注落点 | [site/fit/viewer.js](../../site/fit/viewer.js) |
+| 按款式和修订号读写标注与历史 | [site/fit/note-store.js](../../site/fit/note-store.js) |
 | 肩颈曲面、人台与碰撞轮廓 | [site/fit/body-form.js](../../site/fit/body-form.js)、[site/fit/form-surface.js](../../site/fit/form-surface.js)、[site/fit/mannequin.js](../../site/fit/mannequin.js) |
 | 衣片初始装配、布料约束、贴图和领边 | [site/fit/assembly.js](../../site/fit/assembly.js)、[site/fit/cloth.js](../../site/fit/cloth.js)、[site/fit/materials.js](../../site/fit/materials.js)、[site/fit/collar-finish.js](../../site/fit/collar-finish.js) |
 | 分步平面缝制图 | [site/fit/sewing-plan.js](../../site/fit/sewing-plan.js) 的 `sewingSteps` |

@@ -6,6 +6,7 @@ import {createPockets} from './pockets.js';
 import {createCollarFinish} from './collar-finish.js';
 import {bands as bandSpecs,paintPlaid,plaidUv} from './materials.js';
 import {release,releases} from './release.js';
+import {createNoteStore} from './note-store.js';
 import {project} from '../project.js';
 
 const get=id=>document.getElementById(id);
@@ -43,40 +44,19 @@ const locale=x=>mm?mm.format(x):x.toFixed(1);
 let yaw=.24,pitch=.09;
 let zoom=1;
 let setup,render,setFormOnly,focusCollar;
-const prefix=project.id+'-fit-notes-v1-';
-const storageKey=prefix+release.id;
 const copyButton=get('copy-notes');
 const copyStatus=get('copy-status');
 const copyManual=get('copy-manual');
 const copyField=get('copy-text');
 get('fit-version').textContent=release.label;
 get('review-version').textContent=release.label;
-function readNotes(key){
-  try{
-    const items=JSON.parse(localStorage.getItem(key)||'[]');
-    return Array.isArray(items)?items.filter(x=>x&&Array.isArray(x.vertices)&&Array.isArray(x.weights)&&typeof x.text==='string'):[];
-  }catch{return [];}
-}
-const feedback=readNotes(storageKey);
-function earlierNotes(){
-  const history=new Map(releases.slice(1).map(version=>[version.id,{version,items:readNotes(prefix+version.id)}]));
-  try{
-    for(let i=0;i<localStorage.length;i++){
-      const key=localStorage.key(i);
-      if(!key?.startsWith(prefix)||key===storageKey)continue;
-      const id=key.slice(prefix.length);
-      if(!/^[0-9a-f]{12}$/.test(id)||history.has(id))continue;
-      const items=readNotes(key);
-      const label=items.find(item=>typeof item.version==='string')?.version??id;
-      if(items.length)history.set(id,{version:{id,label},items});
-    }
-  }catch{}
-  return [...history.values()];
-}
-const earlier=earlierNotes();
-function saveNotes(){
-  try{localStorage.setItem(storageKey,JSON.stringify(feedback));}catch{}
-}
+const noteStore=createNoteStore(project.id,release,{
+  previous:releases.slice(1),
+  valid:item=>item&&Array.isArray(item.vertices)&&Array.isArray(item.weights)&&typeof item.text==='string'
+});
+const feedback=noteStore.read();
+const earlier=noteStore.history();
+function saveNotes(){noteStore.write(feedback);}
 const pendingNotes=()=>feedback.filter(item=>item.copyState==='pending');
 let copyBusy=false;
 let manualBatch=null;

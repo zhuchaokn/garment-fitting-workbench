@@ -117,6 +117,29 @@ class BuildTest(unittest.TestCase):
             self.assertIn("(Front) Tx", (Path(temp)/files[0]).read_text())
             self.assertIn("(Back) Tx", (Path(temp)/files[1]).read_text())
 
+    def test_version_bump_changes_fit_revision_without_changing_pattern(self):
+        with TemporaryDirectory() as temporary:
+            project = Path(temporary)/"project"
+            output = Path(temporary)/"output"
+            copytree(EXAMPLE, project)
+            config = project/"garment.json"
+            garment = json.loads(config.read_text())
+            command = [sys.executable, "-m", "workbench", "build", str(project), "--out", str(output), "--json"]
+
+            def build_version(version):
+                config.write_text(json.dumps({**garment, "version": version}))
+                result = run(command, cwd=ROOT, capture_output=True, text=True, check=True)
+                manifest = json.loads(result.stdout)
+                self.assertEqual(manifest["garment"]["version"], version)
+                source = (output/"fit"/"release.js").read_text()
+                self.assertIn(f'"id":"{manifest["revision"]}","label":"{version}"', source)
+                self.assertTrue((output/"fit"/"note-store.js").is_file())
+                return manifest
+
+            v2, v3 = build_version("V2"), build_version("V3")
+            self.assertEqual(v2["patternRevision"], v3["patternRevision"])
+            self.assertNotEqual(v2["revision"], v3["revision"])
+
     def test_rebuild_with_user_photo_and_config(self):
         with TemporaryDirectory() as temp:
             project, output = Path(temp)/"inputs", Path(temp)/"site"
