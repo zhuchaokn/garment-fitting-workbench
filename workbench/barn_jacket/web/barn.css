@@ -1,0 +1,23 @@
+html,body{background:#f7f3eb}
+:root{--ink:#30251e;--sub:#635346;--line:#d9cbb9;--paper:#fffdf8;--accent:#72492c}
+.hero{background:#eadaca}
+.gallery{background:#f6eedb}
+.stage-scene{background:radial-gradient(ellipse at center,#fbf5e9,#e4d8c9)}
+.stage-scene::before{background-image:linear-gradient(#704c2710 1px,transparent 1px),linear-gradient(90deg,#704c2710 1px,transparent 1px)}
+button{background:#fffaf0;border-color:#b9a38c}
+button:hover:not(:disabled){background:#ede0cf}
+.fit-sizing{margin-top:14px;font-size:13px;color:var(--sub)}
+.barn-sewing{margin-top:14px;border:1px solid var(--line);background:var(--paper)}
+.barn-sewing #sewing-diagrams{grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+.barn-sewing #sewing-diagrams figure{background:#f6eee2}
+.piece-grid{grid-column:1/-1;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,171px),1fr))}
+.piece-card{display:grid;text-align:left;align-content:start;padding:0 0 12px;background:var(--paper)}
+.piece-card canvas{width:100%;aspect-ratio:300/230;display:block;background:#f7efe4;margin-bottom:7px}
+.piece-card strong,.piece-card span{padding-inline:10px}
+.piece-card span{color:var(--sub);font-size:12px}
+#piece-preview{width:min(660px,calc(100% - 24px));max-height:calc(100dvh - 20px);padding:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink)}
+#piece-preview::backdrop{background:#30251ece}
+#piece-preview div{display:flex;align-items:center;justify-content:space-between}
+#piece-preview h3{margin:0}
+#piece-preview canvas{display:block;width:100%;height:auto;max-height:74vh;object-fit:contain;background:#f7efe4}
+#piece-preview p{margin-top:7px;font-size:13px}

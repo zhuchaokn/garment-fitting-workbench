@@ -1,0 +1,13 @@
+{
+  "label": "绗棉试算 · 估值",
+  "tension": 28,
+  "compression": 24,
+  "shear": 14,
+  "bending": 1.2,
+  "bodyFriction": 7,
+  "clearanceMm": 2.0,
+  "selfClearanceMm": 1.3,
+  "selfCollision": true,
+  "quality": 9,
+  "arealDensityGsm": 420
+}

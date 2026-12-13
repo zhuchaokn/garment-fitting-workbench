@@ -2,18 +2,13 @@ import * as THREE from './three.module.js';
 
 const tetrahedra=[[0,1,3,7],[0,3,2,7],[0,2,6,7],[0,6,4,7],[0,4,5,7],[0,5,1,7]];
 
-export function buildFormSurface(sampleRow,bounds,step=5.5){
+export function createFormGrid(sampleRow,bounds,step=5.5){
   const [[minX,maxX],[minY,maxY],[minZ,maxZ]]=bounds;
   const nx=Math.ceil((maxX-minX)/step)+1;
   const ny=Math.ceil((maxY-minY)/step)+1;
   const nz=Math.ceil((maxZ-minZ)/step)+1;
   const stride=nx*nz;
   const field=new Float32Array(ny*stride);
-  const sampleCoordinates=index=>[
-    minX+(index%nx)*step,
-    minY+Math.floor(index/stride)*step,
-    minZ+(Math.floor(index/nx)%nz)*step
-  ];
   for(let y=0;y<ny;y++){
     const sample=sampleRow(minY+y*step);
     for(let z=0;z<nz;z++){
@@ -21,7 +16,31 @@ export function buildFormSurface(sampleRow,bounds,step=5.5){
       for(let x=0;x<nx;x++)field[y*stride+z*nx+x]=sample(minX+x*step,depth);
     }
   }
+  return {field,step,nx,ny,nz,stride,minX,minY,minZ};
+}
 
+// Match the linear field inside the same six tetrahedra used by the mesh.
+export function sampleFormGrid(grid){
+  const {field,step,nx,ny,nz,stride,minX,minY,minZ}=grid;
+  return (x,y,z)=>{
+    const gx=(x-minX)/step, gy=(y-minY)/step, gz=(z-minZ)/step;
+    const ix=Math.floor(gx), iy=Math.floor(gy), iz=Math.floor(gz);
+    if(ix<0||iy<0||iz<0||ix>=nx-1||iy>=ny-1||iz>=nz-1)return Infinity;
+    const axes=[[gx-ix,1],[gy-iy,stride],[gz-iz,nx]].sort((a,b)=>b[0]-a[0]);
+    const [[a,first],[b,second],[c,third]]=axes;
+    const origin=iy*stride+iz*nx+ix;
+    return (1-a)*field[origin]+(a-b)*field[origin+first]+
+      (b-c)*field[origin+first+second]+c*field[origin+first+second+third];
+  };
+}
+
+export function buildFormSurface(sampleRow,bounds,step=5.5){
+  const {field,nx,ny,nz,stride,minX,minY,minZ}=createFormGrid(sampleRow,bounds,step);
+  const sampleCoordinates=index=>[
+    minX+(index%nx)*step,
+    minY+Math.floor(index/stride)*step,
+    minZ+(Math.floor(index/nx)%nz)*step
+  ];
   const vertices=[],normals=[],faces=[],edgeIndex=new Map();
   const gradient=index=>[
     field[index+1]-field[index-1],

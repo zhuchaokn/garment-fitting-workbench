@@ -1,6 +1,8 @@
+import {createBodyCollision} from './body-collision.js';
+import {createClothStepper} from './cloth-solver.js';
 import pattern from './pattern-data.js';
 import {bands,woven} from './materials.js';
-import {arm,armRadius,wrist,defaultForm,heightScale,createTorso,shoulderHeight} from './body-form.js';
+import {arm,defaultForm,heightScale,shoulderHeight} from './body-form.js';
 
 const clamp = (x, lo=0, hi=1) => Math.min(hi, Math.max(lo,x));
 const mix = (a,b,t) => a+(b-a)*t;
@@ -66,8 +68,8 @@ function body(x,y,which,side){
   const yy=shoulderY-y-7*outerShoulder;
   return [xx,yy,z];
 }
-function sleeve(x,y,side,pose,shoulderWidth){
-  const armModel=arm(side,pose,shoulderWidth);
+function sleeve(x,y,armModel,shoulderLift){
+  const {side}=armModel;
   const front=x<=0;
   const cap=front?marks.frontCap:marks.backCap;
   const boundary=front?marks.frontArm:marks.backArm;
@@ -75,6 +77,7 @@ function sleeve(x,y,side,pose,shoulderWidth){
   const capY=pointAt(cap,capT)[1];
   const [bx,by]=pointAt(boundary,capT);
   const sewn=body(bx,by,front?0:1,side);
+  sewn[1]+=shoulderLift;
   const cuff=marks.sleeves[1].cuff;
   const [cuffX,cuffY]=pattern.vertices[front?cuff[0]:cuff.at(-1)];
   const end=Math.abs(cuffX);
@@ -160,19 +163,19 @@ function clothSurface(position,triangles,u,y,nx,nz){
 }
 
 export function createSimulation(parameters) {
-  const {pose,thickness,stiffness,shoulder=true,hemRatio=.83,cuffRatio=.79,shoulderWidth=defaultForm.shoulderWidth,chestSize=defaultForm.chestSize,waistSize=defaultForm.waistSize,hipSize=defaultForm.hipSize,neckSize=defaultForm.neckSize}=parameters;
+  const {pose,thickness,stiffness,shoulder=true,hemRatio=.83,cuffRatio=.79,height=defaultForm.height,shoulderWidth=defaultForm.shoulderWidth,chestSize=defaultForm.chestSize,waistSize=defaultForm.waistSize,hipSize=defaultForm.hipSize,neckSize=defaultForm.neckSize}=parameters;
   const material=woven(stiffness,thickness);
-  const form={...defaultForm,shoulderWidth,chestSize,waistSize,hipSize,neckSize};
-  const torso=createTorso(form);
+  const form={...defaultForm,height,shoulderWidth,chestSize,waistSize,hipSize,neckSize};
+  const scale=height/980;
+  const shoulderLift=792*(scale-heightScale);
   const initial=new Float32Array(count*3);
   const inverseMass=new Float32Array(count);
-  const armModels=[arm(1,pose,shoulderWidth),arm(-1,pose,shoulderWidth)];
-  const bodyRadii=new Float32Array(230*2);
-  for(let i=0;i<230;i++)bodyRadii.set(torso((400+i*2)*heightScale),2*i);
+  const armModels=[arm(1,pose,shoulderWidth,scale),arm(-1,pose,shoulderWidth,scale)];
   for(let i=0;i<clothCount;i++){
     const [x,y,kind,side]=pattern.vertices[i];
     const xy=kind===0?body(x,y,kind,side):kind===1?body(Math.abs(x),y,kind,x>=0?1:-1):
-      kind===2?sleeve(x,y,side,pose,shoulderWidth):collar(x,y,side);
+      kind===2?sleeve(x,y,armModels[side===1?0:1],shoulderLift):collar(x,y,side);
+    if(kind!==2)xy[1]+=shoulderLift;
     initial.set(xy,3*i);
     inverseMass[i]=kind===3?.75:1;
     if(kind<2)inverseMass[i]=mix(1,.36,clamp(1-y/52)*clamp(1-Math.max(0,Math.abs(x)-64)/95));
@@ -183,7 +186,7 @@ export function createSimulation(parameters) {
     const cutRatio=cut/net;
     const ratio=Math.min(cutRatio,side?cuffRatio:hemRatio);
     const casingRatio=Math.min(cutRatio,.34+.66*ratio);
-    const model=side?arm(side,pose,shoulderWidth):null;
+    const model=side?armModels[side===1?0:1]:null;
     const lower=[];
     const flat=side?0:4;
     const lengthPerStitch=net/(side?indices.length:indices.length-1);
@@ -253,22 +256,11 @@ export function createSimulation(parameters) {
     });
   }
   const position=initial.slice();
-  const history=initial.slice();
   const bends=pattern.bend.map(([a,b,rest])=>{
     const start=dist(initial.subarray(a*3,a*3+3),initial.subarray(b*3,b*3+3));
     if(pattern.vertices[a][2]===3)return [a,b,start,material.collarSupport];
     return [a,b,mix(Math.min(start,rest),rest,.40+stiffness*.43),material.fold];
   });
-  function enforce(a,b,target,amount){
-    const i=a*3,j=b*3;
-    const x=position[j]-position[i],y=position[j+1]-position[i+1],z=position[j+2]-position[i+2];
-    const d=Math.hypot(x,y,z);
-    if(d<.00001)return;
-    const w1=inverseMass[a],w2=inverseMass[b];
-    const f=amount*(1-target/d)/(w1+w2);
-    position[i]+=x*f*w1;position[i+1]+=y*f*w1;position[i+2]+=z*f*w1;
-    position[j]-=x*f*w2;position[j+1]-=y*f*w2;position[j+2]-=z*f*w2;
-  }
   function sew(){
     for(const group of seamGroups){
       let x=0,y=0,z=0,sum=0;
@@ -284,37 +276,7 @@ export function createSimulation(parameters) {
     }
   }
   const gap=material.clearance;
-  function collide(i){
-    const j=i*3;
-    let x=position[j],y=position[j+1],z=position[j+2];
-    const modelHeight=y/heightScale;
-    if(modelHeight>410&&modelHeight<855){
-      const index=2*clamp(Math.floor((modelHeight-400)/2),0,229);
-      // A small shoulder allowance covers the curvature between cloth vertices.
-      const shoulderGap=5*clamp((modelHeight-715)/28)*clamp((795-modelHeight)/24);
-      const rx=bodyRadii[index]+gap+shoulderGap, rz=bodyRadii[index+1]+gap+shoulderGap;
-      const d=Math.hypot(x/rx,z/rz);
-      if(d>.001&&d<1){
-        const w=clamp((modelHeight-410)/10)*clamp((855-modelHeight)/7);
-        x=mix(x,x/d,w);z=mix(z,z/d,w);
-      }
-    }
-    for(const a of armModels){
-      if(x*a.side<shoulderWidth*.33||modelHeight>786)continue;
-      const x0=x-a.shoulder[0],y0=y-a.shoulder[1];
-      const t=clamp(x0*a.dx+y0*a.dy,4,wrist);
-      const cx=a.shoulder[0]+t*a.dx,cy=a.shoulder[1]+t*a.dy;
-      const dx=x-cx,dy=y-cy;
-      const d=Math.hypot(dx,dy,z);
-      const radius=armRadius(t)+gap+3;
-      if(d>.001&&d<radius){
-        const blend=clamp((784-modelHeight)/23)*clamp((x*a.side-shoulderWidth*.33)/24);
-        const correction=1+(radius/d-1)*blend;
-        x=cx+dx*correction;y=cy+dy*correction;z*=correction;
-      }
-    }
-    position[j]=x;position[j+1]=y;position[j+2]=z;
-  }
+  const collide=createBodyCollision(form,pose,gap);
   const shoulderGuides=[];
   const shoulderEdge=marks.fronts[1].shoulder;
   const [neckX,neckY]=pattern.vertices[shoulderEdge[0]];
@@ -334,22 +296,13 @@ export function createSimulation(parameters) {
     }
   }
   let steps=0;
-  function step(){
-    for(let i=0;i<count;i++){
-      const j=i*3;
+  const advance=createClothStepper({position,initial,inverseMass,stretch,bends,
+    hold(i){
       const y=pattern.vertices[i]?.[1]??309,kind=pattern.vertices[i]?.[2]??4;
       const nearNeck=kind<2&&Math.abs(pattern.vertices[i][0])<65&&y<50;
-      const hold=kind===3?.42:nearNeck?.29:kind<2&&y<37?.084:kind===4?.026:.014;
-      for(let k=0;k<3;k++){
-        const at=j+k,current=position[at];
-        const gravity=k===1?-.29*inverseMass[i]:0;
-        position[at]=current+(current-history[at])*.76+(initial[at]-current)*hold+gravity;
-        history[at]=current;
-      }
-    }
-    for(let iter=0;iter<4;iter++){
-      for(const [a,b,r,strength] of stretch)enforce(a,b,r,strength);
-      for(const [a,b,r,strength] of bends)enforce(a,b,r,strength);
+      return kind===3?.42:nearNeck?.29:kind<2&&y<37?.084:kind===4?.026:.014;
+    },
+    projectConstraints(enforce){
       for(const {side,indices,lower,target,width,flat,lengthPerStitch,casingLinks} of elastic){
         for(const [a,b,length] of casingLinks)enforce(a,b,length,.68);
         for(let i=0;i<indices.length;i++){
@@ -359,7 +312,7 @@ export function createSimulation(parameters) {
         }
         if(!side)enforce(lower[0],lower.at(-1),0,.96);
       }
-      for(let i=0;i<count;i++)collide(i);
+      for(let i=0;i<count;i++)collide(position,i);
       settleShoulders();
       sew();
       for(const {j,a,b,fraction,offset,nx,nz,triangles,strength,contact} of collarGuides){
@@ -377,6 +330,9 @@ export function createSimulation(parameters) {
         position[j+2]+=nz*correction;
       }
     }
+  });
+  function step(){
+    advance();
     steps++;
   }
   return {

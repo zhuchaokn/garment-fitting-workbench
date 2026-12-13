@@ -6,6 +6,7 @@ import {createPockets} from './pockets.js';
 import {createCollarFinish} from './collar-finish.js';
 import {bands as bandSpecs,paintPlaid,plaidUv} from './materials.js';
 import {release,releases} from './release.js';
+import {createNoteStore} from './note-store.js';
 import {project} from '../project.js';
 
 const get=id=>document.getElementById(id);
@@ -25,6 +26,10 @@ const neckSize=get('neck-size');
 const waistSize=get('waist-size');
 const hipSize=get('hip-size');
 const formView=get('form-view');
+const mannequinPreset=get('mannequin-preset');
+const referencePreset={...defaultForm,id:'reference',label:'基准人台'};
+const mannequins=new Map([referencePreset,...(project.mannequinPresets??[])].map(form=>[form.id,form]));
+const selectedMannequin=()=>mannequins.get(mannequinPreset.value)??referencePreset;
 const lightPreset=get('light-preset');
 const collarView=get('collar-view');
 const dimensions=[
@@ -32,7 +37,19 @@ const dimensions=[
   ['hipSize','臀围',hipSize],['neckSize','颈围',neckSize]
 ];
 const formValues=()=>Object.fromEntries(dimensions.map(([key,,input])=>[key,Number(input.value)]));
-const shape=()=>({...defaultForm,...Object.fromEntries(dimensions.map(([key,,input])=>[key,Number(input.value)*10]))});
+const shape=()=>({...selectedMannequin(),...Object.fromEntries(dimensions.map(([key,,input])=>[key,Number(input.value)*10]))});
+function selectMannequin(id){
+  const preset=mannequins.get(id)??referencePreset;
+  mannequinPreset.value=preset.id;
+  for(const [key,,input] of dimensions){
+    const value=preset[key]/10;
+    const margin=key==='neckSize'?3:key==='shoulderWidth'?5:7;
+    input.min=String(Math.max(5,value-margin));
+    input.max=String(value+margin);
+    input.value=String(value);
+  }
+  get('form-height').textContent=(preset.height/10)+' cm';
+}
 let formOnly=false;
 const palette=get('palette');
 const mark=get('mark');
@@ -43,40 +60,19 @@ const locale=x=>mm?mm.format(x):x.toFixed(1);
 let yaw=.24,pitch=.09;
 let zoom=1;
 let setup,render,setFormOnly,focusCollar;
-const prefix=project.id+'-fit-notes-v1-';
-const storageKey=prefix+release.id;
 const copyButton=get('copy-notes');
 const copyStatus=get('copy-status');
 const copyManual=get('copy-manual');
 const copyField=get('copy-text');
 get('fit-version').textContent=release.label;
 get('review-version').textContent=release.label;
-function readNotes(key){
-  try{
-    const items=JSON.parse(localStorage.getItem(key)||'[]');
-    return Array.isArray(items)?items.filter(x=>x&&Array.isArray(x.vertices)&&Array.isArray(x.weights)&&typeof x.text==='string'):[];
-  }catch{return [];}
-}
-const feedback=readNotes(storageKey);
-function earlierNotes(){
-  const history=new Map(releases.slice(1).map(version=>[version.id,{version,items:readNotes(prefix+version.id)}]));
-  try{
-    for(let i=0;i<localStorage.length;i++){
-      const key=localStorage.key(i);
-      if(!key?.startsWith(prefix)||key===storageKey)continue;
-      const id=key.slice(prefix.length);
-      if(!/^[0-9a-f]{12}$/.test(id)||history.has(id))continue;
-      const items=readNotes(key);
-      const label=items.find(item=>typeof item.version==='string')?.version??id;
-      if(items.length)history.set(id,{version:{id,label},items});
-    }
-  }catch{}
-  return [...history.values()];
-}
-const earlier=earlierNotes();
-function saveNotes(){
-  try{localStorage.setItem(storageKey,JSON.stringify(feedback));}catch{}
-}
+const noteStore=createNoteStore(project.id,release,{
+  previous:releases.slice(1),
+  valid:item=>item&&Array.isArray(item.vertices)&&Array.isArray(item.weights)&&typeof item.text==='string'
+});
+const feedback=noteStore.read();
+const earlier=noteStore.history();
+function saveNotes(){noteStore.write(feedback);}
 const pendingNotes=()=>feedback.filter(item=>item.copyState==='pending');
 let copyBusy=false;
 let manualBatch=null;
@@ -107,7 +103,8 @@ function noteRow(item,isCurrent){
     yaw=item.yaw;pitch=item.pitch;
     pose.value=item.pose;thickness.value=item.thickness;stiffness.value=item.stiffness;
     support.checked=item.shoulder!==false;hemElastic.value=item.hemRatio??hemElastic.defaultValue;cuffElastic.value=item.cuffRatio??cuffElastic.defaultValue;
-    for(const [key,,input] of dimensions)input.value=item[key]??input.defaultValue;
+    selectMannequin(item.mannequinId);
+    for(const [key,,input] of dimensions)input.value=item[key]??input.value;
     setup?.();
   });
   actions.append(button);
@@ -173,7 +170,11 @@ function feedbackContext(item){
   add('挺度',item.stiffness,stiffness,'/100');
   add('下摆松紧',item.hemRatio,hemElastic,'%');
   add('袖口松紧',item.cuffRatio,cuffElastic,'%');
-  for(const [key,label,input] of dimensions)add(label,item[key],input,' cm');
+  const preset=mannequins.get(item.mannequinId)??referencePreset;
+  if(preset.id!=='reference')context.push('人台 '+preset.label+' · '+preset.height/10+' cm');
+  for(const [key,label] of dimensions){
+    if(Number.isFinite(item[key]) && item[key]!==preset[key]/10)context.push(label+item[key]+' cm');
+  }
   if(Number.isFinite(item.yaw)&&Number.isFinite(item.pitch)){
     const yawDegrees=item.yaw*180/Math.PI;
     const heading=((yawDegrees%360+540)%360)-180;
@@ -402,9 +403,10 @@ function start(){
   }
   function updateBands(){
     const thicknessMm=Number(thickness.value);
+    const form=shape();
     for(const [bandIndex,b] of bands.entries()){
       if(!b.part.visible)continue;
-      const armModel=b.side?arm(b.side,pose.value,shape().shoulderWidth):null;
+      const armModel=b.side?arm(b.side,pose.value,form.shoulderWidth,form.height/980):null;
       const positions=simulation.bandPoints[bandIndex];
       for(let i=0;i<b.columns;i++){
         const k=i%b.indices.length,j=b.indices[k]*3;
@@ -500,22 +502,26 @@ function start(){
     get('opening').textContent='模拟开口 · 下摆 '+locale(circumference[0]/10)+' cm，袖口约 '+locale((circumference[1]+circumference[2])/20)+' cm';
   }
   setup=()=>{
+    clearTimeout(adjust);
+    const form=shape();
     showParameters();
     get('opening').textContent='计算模拟开口…';
-    simulation=createSimulation({pose:pose.value,thickness:Number(thickness.value),stiffness:Number(stiffness.value)/100,shoulder:support.checked,hemRatio:Number(hemElastic.value)/100,cuffRatio:Number(cuffElastic.value)/100,...shape()});
+    simulation=createSimulation({pose:pose.value,thickness:Number(thickness.value),stiffness:Number(stiffness.value)/100,shoulder:support.checked,hemRatio:Number(hemElastic.value)/100,cuffRatio:Number(cuffElastic.value)/100,...form});
     work=0;ready=false;formView.disabled=collarView.disabled=true;
-    mannequin.rebuild(shape(),pose.value);
+    mannequin.rebuild(form,pose.value);
     status.textContent='布料正在落稳…';
     sync();
   };
   function cameraUpdate(){
     const w=Math.max(viewport.clientWidth,1),h=Math.max(viewport.clientHeight,1),aspect=w/h;
-    const width=(pose.value==='lift'?770:620)*heightScale;
-    const fitHeight=Math.max(675*heightScale,width/aspect);
-    const height=(formOnly?Math.max(defaultForm.height*1.11,width/aspect):collarCamera?Math.max(214*heightScale,285*heightScale/aspect):fitHeight)/zoom;
+    const formHeight=selectedMannequin().height;
+    const scale=formHeight/980;
+    const width=(pose.value==='lift'?770:620)*scale;
+    const fitHeight=Math.max(675*scale,width/aspect);
+    const height=(formOnly?Math.max(formHeight*1.11,width/aspect):collarCamera?Math.max(214*scale,285*scale/aspect):fitHeight)/zoom;
     camera.left=-height*aspect/2;camera.right=height*aspect/2;
     camera.top=height/2;camera.bottom=-height/2;camera.near=1;camera.far=3100;
-    const center=formOnly?defaultForm.height*.5:collarCamera?768*heightScale:693*heightScale;
+    const center=formOnly?formHeight*.5:collarCamera?768*scale:693*scale;
     camera.position.set(1250*Math.sin(yaw)*Math.cos(pitch),center+1250*Math.sin(pitch),1250*Math.cos(yaw)*Math.cos(pitch));
     camera.lookAt(0,center,0);camera.updateProjectionMatrix();
   }
@@ -564,6 +570,10 @@ function start(){
       clearTimeout(adjust);adjust=setTimeout(setup,100);
     });
   }
+  mannequinPreset.addEventListener('change',()=>{
+    selectMannequin(mannequinPreset.value);
+    setup();
+  });
   pose.addEventListener('change',setup);
   for(const b of angleButtons){
     b.addEventListener('click',()=>{yaw=Number(b.dataset.angle)*Math.PI/180;pitch=.05;dirty=true;});
@@ -573,7 +583,8 @@ function start(){
     focusCollar(false);
     lightPreset.value='soft';applyLighting();
     pose.value=defaultPose.value;
-    for(const input of [thickness,stiffness,hemElastic,cuffElastic,...dimensions.map(([,,field])=>field)])input.value=input.defaultValue;
+    for(const input of [thickness,stiffness,hemElastic,cuffElastic])input.value=input.defaultValue;
+    selectMannequin(referencePreset.id);
     showModel.checked=true;support.checked=true;
     palette.value='fabric';yaw=.24;pitch=.09;zoom=1;mark.setAttribute('aria-pressed','false');setup();
   });
@@ -615,7 +626,7 @@ function start(){
     get('note-title').textContent=panel+' · 试穿标注';
     field.value='';
     const snapshot={panel,version:release.label,revision:release.id,patternRevision:pattern.version,vertices,weights:weights.toArray(),paper:paper.map(v=>Math.round(v*10)/10),pose:pose.value,
-      thickness:Number(thickness.value),stiffness:Number(stiffness.value),shoulder:support.checked,hemRatio:Number(hemElastic.value),cuffRatio:Number(cuffElastic.value),...formValues(),yaw,pitch,lighting:lightPreset.value,collarDetail:Boolean(collarCamera)};
+      thickness:Number(thickness.value),stiffness:Number(stiffness.value),shoulder:support.checked,hemRatio:Number(hemElastic.value),cuffRatio:Number(cuffElastic.value),...formValues(),mannequinId:mannequinPreset.value,yaw,pitch,lighting:lightPreset.value,collarDetail:Boolean(collarCamera)};
     dialog.showModal();field.focus();
     get('note-save').onclick=()=>{
       const text=field.value.trim();if(!text){field.focus();return;}
