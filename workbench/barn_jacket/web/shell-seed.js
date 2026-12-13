@@ -1,5 +1,5 @@
 import data from './barn-data.js';
-import {arm,armRadius,defaultForm,createTorso} from './body-form.js';
+import {arm,armRadius,defaultForm,createShoulderContour,createTorso} from './body-form.js';
 
 const clamp = (value, low=0, high=1) => Math.max(low, Math.min(high,value));
 const lerp = (a,b,t) => a+(b-a)*t;
@@ -8,14 +8,20 @@ const between = (a,b,t) => a.map((v,i)=>lerp(v,b[i],t));
 const { edges, style } = data;
 const frontCap = [...edges.sleeve.cap_front].reverse();
 const backCap = edges.sleeve.cap_back;
+const [shoulderNeck,shoulderTip] = edges.front.shoulder;
 let activeForm=defaultForm, scale=activeForm.height/980, heightOffset=0;
 let torso=createTorso(activeForm), shoulderArm=arm(1,'lift');
+let shoulderContour=createShoulderContour(activeForm);
+let waistDepth=torso(555*scale)[1], hipDepth=torso(458*scale)[1];
 
 export function setSeedForm(form,pose){
   activeForm=form;
   scale=form.height/980;
   heightOffset=792*(form.height-defaultForm.height)/980;
   torso=createTorso(form);
+  shoulderContour=createShoulderContour(form);
+  waistDepth=torso(555*scale)[1];
+  hipDepth=torso(458*scale)[1];
   shoulderArm=arm(1,pose,form.shoulderWidth,scale);
 }
 
@@ -47,6 +53,20 @@ export function body(x,y,side,isBack=false) {
   const radius=lerp(144,143,clamp((y-153)/(style.bodyLengthMm-153)))*style.chestMm/720;
   const shoulderDepth=smooth((y-26)/65);
   const across=lerp(x*.98,radius*Math.sin(radial*Math.PI/2),shoulderDepth);
+  // Spread the open fronts across the chest and keep the shoulder neck point fixed.
+  const openingWidth = 71 + 45*smooth(y/60);
+  const opening = isBack?0:(28 + 13*(1-smooth((y-52)/140)))*(1-smooth((x+14)/openingWidth));
+  const surfaceX=(x<0?x:across)+opening;
+
+  const shoulderT=clamp((x-shoulderNeck[0])/(shoulderTip[0]-shoulderNeck[0]));
+  const shoulderY=lerp(shoulderNeck[1],shoulderTip[1],shoulderT);
+  const shoulderX=lerp(shoulderNeck[0],shoulderTip[0],shoulderT)*.98;
+  // Match the assembled shoulder to the form roof, leaving room for the quilt.
+  // Carry the same offset into both panels and fade it below the shoulder.
+  const roofClearance=7+4*smooth((y-shoulderY)/16);
+  const roofGap=Math.max(0,802-shoulderY+heightOffset-shoulderContour(shoulderX,0)-roofClearance);
+  const shoulderContact=smooth(shoulderT/.27)*(1-smooth((y-shoulderY)/76));
+  const worldY=802-y+heightOffset-roofGap*shoulderContact;
   const belowShoulder=y-26*clamp((x-57)/80);
   // Both sides leave the shoulder along the same rounded roof.
   // Height falls quadratically with depth there, instead of pinching into a ridge.
@@ -54,7 +74,14 @@ export function body(x,y,side,isBack=false) {
   const smoothRun = neckRun*smooth(neckRun/13);
   const roofDepth=clamp((belowShoulder+smoothRun*.85)/71);
   const seamFlare=Math.sqrt(roofDepth*(2-roofDepth));
-  const hemi=(isBack?81:96)*Math.cos(radial*Math.PI/2);
+  const [formWidth,formDepth]=torso(worldY);
+  const torsoRadius=Math.max(radius,formWidth+4);
+  // Carry the hip depth down to the hem so the coat doesn't follow the form's leg profile.
+  const belowWaist=smooth((555*scale-worldY)/(97*scale));
+  const drapeFormDepth=Math.max(formDepth,lerp(waistDepth,hipDepth,belowWaist));
+  const drapeDepth=(drapeFormDepth+6)*Math.sqrt(Math.max(0,1-(surfaceX/torsoRadius)**2));
+  const drapeWeight=smooth((y-29)/47)*(1-.85*smooth((radial-.56)/.4));
+  const hemi=lerp((isBack?81:96)*Math.cos(radial*Math.PI/2),drapeDepth,drapeWeight);
   const neckY=sample(neck,fraction(neck,0,Math.max(0,x)))[1];
   const throat=(isBack?46:61)*Math.sqrt(Math.max(0,1-(Math.max(0,x)/57)**2));
   const closeToNeck=1-smooth((x-41)/16);
@@ -62,9 +89,7 @@ export function body(x,y,side,isBack=false) {
   const throatWeight=(1-smooth((y-neckY)/neckBlendDepth))*closeToNeck;
   const armDepth=radial**4*29*Math.sin(Math.PI*clamp((y-26)/127));
   let z=lerp(hemi*seamFlare+armDepth,throat,throatWeight);
-  const worldY=802-y+heightOffset;
-  const [formWidth,formDepth]=torso(worldY);
-  const formX=Math.max(0,across)/(formWidth+4);
+  const formX=surfaceX/(formWidth+4);
   const shoulderWeight=smooth(belowShoulder/22);
   const clearanceWeight=lerp(1,shoulderWeight,smooth((x-28)/29));
   const bodyClearance=clearanceWeight*(formDepth+8)*Math.sqrt(Math.max(0,1-formX*formX));
@@ -72,7 +97,7 @@ export function body(x,y,side,isBack=false) {
   z=smoothSupport(z,bodyClearance,blendWidth);
   const armWeight=smooth((x-48)/44)*shoulderWeight*(1-smooth((y-145)/40));
   if(armWeight>0){
-    const dx=across-shoulderArm.shoulder[0], dy=worldY-shoulderArm.shoulder[1];
+    const dx=surfaceX-shoulderArm.shoulder[0], dy=worldY-shoulderArm.shoulder[1];
     const along=dx*shoulderArm.dx+dy*shoulderArm.dy;
     const radial=dx*shoulderArm.rx+dy*shoulderArm.ry;
     const before=Math.max(0,shoulderArm.start-along);
@@ -80,14 +105,8 @@ export function body(x,y,side,isBack=false) {
     const armClearance=armWeight*Math.sqrt(Math.max(0,clearance*clearance-radial*radial-before*before));
     z=smoothSupport(z,armClearance,blendWidth*armWeight);
   }
-  if (isBack) return [side*across,worldY,-z];
-
-  // Show the unfastened fronts with a continuous gap, including below the snaps.
-  // Spread the displacement across the chest and let it reach zero at the shoulder neck point.
-  const openingWidth = 71 + 45*smooth(y/60);
-  const opening = (28 + 13*(1-smooth((y-52)/140)))*(1-smooth((x+14)/openingWidth));
-  const turn = 7*(1-smooth((x+14)/37))*(1-smooth((y-52)/112));
-  return [side*((x<0?x:across)+opening),worldY,z-turn];
+  const turn = isBack?0:7*(1-smooth((x+14)/37))*(1-smooth((y-52)/112));
+  return [side*surfaceX,worldY,isBack?-z:z-turn];
 }
 
 export function makeSleeve(side,pose) {

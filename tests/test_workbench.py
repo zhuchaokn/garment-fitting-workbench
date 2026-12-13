@@ -182,6 +182,10 @@ class BuildTest(unittest.TestCase):
                        "--out", str(output), "--text-assets", "--json"]
             original = run(command, cwd=ROOT, capture_output=True, text=True, check=True)
             first = json.loads(original.stdout)
+            (Path(temporary)/"package.json").write_text('{"type":"module"}\n')
+            support = run(["node", "tests/barn-support.mjs", str(output)],
+                          cwd=ROOT, capture_output=True, text=True)
+            self.assertEqual(support.returncode, 0, support.stderr)
             style.update(chestMm=736, bodyLengthMm=420, sleeveLengthMm=350, backCollarDepthMm=36)
             config.write_text(json.dumps(style))
             updated = run(command, cwd=ROOT, capture_output=True, text=True, check=True)
