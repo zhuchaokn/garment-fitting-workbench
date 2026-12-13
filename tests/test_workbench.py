@@ -235,7 +235,7 @@ class BuildTest(unittest.TestCase):
             self.assertIn(f'./page.js?v={key}"', html)
             self.assertIn(f'./fit/assembly.js?v={key}"', html)
             for script, dependency in (
-                ("viewer.js", "./shell-drape.js"),
+                ("offline-input.js", "./shell-drape.js"),
                 ("shell-drape.js", "./mannequin.js"),
                 ("mannequin.js", "./body-form.js"),
                 ("body-form.js", "../project.js"),

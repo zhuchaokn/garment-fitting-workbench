@@ -171,10 +171,7 @@ def build(project, out, work, *, text_assets=False):
     data["snaps"] = draft.snaps
     data["style"] = draft.style
     (out / "fit/barn-data.js").write_text("export default " + json.dumps(data,separators=(",",":")) + ";\n")
-    options = [f'<option value="reference">基准人台 · {forms["reference"]["height"]/10:g} cm</option>']
-    options.extend(f'<option value="{escape(form["id"], quote=True)}">{escape(form["label"])} · {form["height"]/10:g} cm</option>'
-                   for form in forms["presets"])
-    body = (ROOT / "web/workbench.html").read_text().replace("__FORM_OPTIONS__", "".join(options))
+    body = (ROOT / "web/workbench.html").read_text()
     figure = """<figure data-slide><a href="reference.webp" data-image-preview="叠穿参考图，浅棕色为本款外套">
 <img src="reference-preview.webp" alt="浅棕绗棉外套的搭配参考图" fetchpriority="high"></a>
 <figcaption>外层绗棉夹克<a href="reference.webp" data-image-preview="叠穿参考图，浅棕色为本款外套">放大原图</a></figcaption></figure>"""

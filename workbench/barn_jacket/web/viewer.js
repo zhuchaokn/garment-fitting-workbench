@@ -1,11 +1,8 @@
 import { attachNotes } from './notes.js';
-import { simulateShell } from './shell-drape.js';
-import { project } from '../project.js';
-import {release} from './release.js';
 import * as THREE from './three.module.js';
 import data from './barn-data.js';
 import {defaultForm} from './body-form.js';
-import {body,makeSleeve,sample,setSeedForm,openJacketGuide} from './shell-seed.js';
+import {body,makeSleeve,sample,setSeedForm} from './shell-seed.js';
 import { createMannequin } from './mannequin.js';
 
 const clamp = (value, low=0, high=1) => Math.max(low, Math.min(high,value));
@@ -19,21 +16,10 @@ const fallback = document.querySelector('#fallback');
 const poseEl = document.querySelector('#pose');
 const lightEl = document.querySelector('#light');
 const collarButton = document.querySelector('#collar-view');
-const formSelect=document.querySelector('#mannequin-preset');
-const fitSource=document.querySelector('#fit-source');
-const offlineIndexUrl=new URL('./offline-index.json',import.meta.url);
-let snapshots={};
-function updateFitSource(){
-  const entry=snapshots[formSelect.value+'/'+poseEl.value];
-  fitSource.options[1].disabled=!entry;
-  if(!entry)fitSource.value='preview';
-  return entry;
-}
 const fitStatus=document.querySelector('#fit-status');
 const formSummary=document.querySelector('#form-summary');
-const forms=new Map([['reference',defaultForm],...project.mannequinPresets.map(form=>[form.id,form])]);
-let activeForm=defaultForm, heightOffset=0;
-let settledDrape;
+const mannequinLabel='基准人台 · '+defaultForm.height/10+' cm';
+formSummary.textContent=mannequinLabel+' · 胸围 '+defaultForm.chestSize/10+' cm · 胸松量 '+((data.style.chestMm-defaultForm.chestSize)/10)+' cm';
 
 const standTop = [...edges.collar.top].reverse();
 const standBack = edges.collar.neck_back;
@@ -47,11 +33,6 @@ function standSection(t) {
   return {x,rootY,topX,topY,lead,depth};
 }
 
-function assembledBody(x,y,side,isBack=false){
-  const seed=body(x,y,side,isBack);
-  return settledDrape?.sample(side+(isBack?':back':':front'),x,y,seed)??seed;
-}
-
 function sewnNeckline(t,side){
   const isBack=t<=.5;
   const rail=isBack?data.necklineMesh.back:data.necklineMesh.front;
@@ -60,7 +41,7 @@ function sewnNeckline(t,side){
   while(next<rail.length-1 && rail[next][0]<progress)next++;
   const [start,x1,y1]=rail[next-1];
   const [end,x2,y2]=rail[next];
-  return between(assembledBody(x1,y1,side,isBack),assembledBody(x2,y2,side,isBack),clamp((progress-start)/(end-start)));
+  return between(body(x1,y1,side,isBack),body(x2,y2,side,isBack),clamp((progress-start)/(end-start)));
 }
 
 export function collar(t, rise, side, layer=0) {
@@ -219,7 +200,7 @@ function boot() {
   const buttonGeometry=new THREE.SphereGeometry(4.6,14,10);
   buttonGeometry.scale(1,1,.39);
   const snaps=data.snaps;
-  const clothPos=(x,y,side,z=0)=>{const p=assembledBody(x,y,side); p[2]+=z; return p;};
+  const clothPos=(x,y,side,z=0)=>{const p=body(x,y,side); p[2]+=z; return p;};
   const [flapX,flapY]=data.flapOrigin;
   const [pocketX,pocketY]=data.pocketOrigin;
   const flapPos=(x,y,side,offset=0)=>clothPos(x,y,side,lerp(1.7,8,smooth((y-flapY)/12))+offset);
@@ -233,7 +214,6 @@ function boot() {
     targets.set(key,{mesh,label:(side===1?'穿着者左侧':'穿着者右侧')+' '+label});
     clothing.add(mesh);
   }
-  let fitRun=0;
   function buildClothing(){
     for(const child of clothing.children){
       child.traverse(item=>{if(item.geometry&&item.geometry!==buttonGeometry)item.geometry.dispose();});
@@ -241,15 +221,10 @@ function boot() {
     clothing.clear();
     targets.clear();
     markers.clear();
-    settledDrape=undefined;
-    const run=++fitRun;
-    activeForm=forms.get(formSelect.value)??defaultForm;
-    heightOffset=792*(activeForm.height-defaultForm.height)/980;
-    setSeedForm(activeForm,poseEl.value);
-    formSummary.textContent=(activeForm.height/10)+' cm 人台 · 胸围 '+(activeForm.chestSize/10)+' cm · 胸松量 '+((data.style.chestMm-activeForm.chestSize)/10)+' cm';
+    setSeedForm(defaultForm,poseEl.value);
     document.querySelector('#mark').disabled=true;
     notes.reset();
-    form.rebuild(activeForm,poseEl.value);
+    form.rebuild(defaultForm,poseEl.value);
     form.group.traverse(part=>{if(part.isMesh)part.castShadow=true;});
     renderer.shadowMap.needsUpdate=true;
     for(const side of [-1,1]){
@@ -260,36 +235,11 @@ function boot() {
       addTarget(side,'back','后片',back);
       addTarget(side,'sleeve','袖片',surface(mesh.sleeve,sleeve,quilt));
     }
-    function complete(message,drape){
-      settledDrape=drape;
-      finishClothing();
-      document.querySelector('#mark').disabled=false;
-      fitStatus.textContent=message;
-      renderer.shadowMap.needsUpdate=true;
-      render();
-    }
-    const offline=updateFitSource();
-    if(fitSource.value==='blender'&&offline){
-      fitStatus.textContent='正在读取 Blender 结果…';
-      fetch(new URL(offline.path,offlineIndexUrl))
-        .then(response=>{
-          if(!response.ok)throw new Error('Offline result could not be read');
-          return response.json();
-        })
-        .then(snapshot=>{
-          if(run!==fitRun)return;
-          const drape=simulateShell(targets,data.shellSeams,activeForm,poseEl.value,openJacketGuide);
-          drape.useSnapshot(snapshot.panels);
-          complete('Blender 离线结果 · '+offline.frames+' 帧',drape);
-        })
-        .catch(()=>{
-          if(run!==fitRun)return;
-          fitSource.value='preview';
-          complete('离线结果读取失败，已切回几何试穿预览');
-        });
-    }else{
-      complete('几何试穿预览');
-    }
+    finishClothing();
+    document.querySelector('#mark').disabled=false;
+    fitStatus.textContent='几何试穿预览';
+    renderer.shadowMap.needsUpdate=true;
+    render();
   }
 
   function finishClothing(){
@@ -310,12 +260,8 @@ function boot() {
       const hemFront=Array.from({length:24},(_,i)=>sample(edges.front.hem,i/23));
       const frontHemBinding=[...hemFront,...edges.front.corner.slice(1)];
       clothing.add(piping(frontHemBinding.map(([x,y])=>clothPos(x,y,side,1)),2.5,trim),
-        piping(hemBack.map(([x,y])=>assembledBody(x,y,side,true)),2.5,trim),
-        piping(Array.from({length:49},(_,i)=>{
-          const [x,y]=sample(edges.sleeve.cuff,i/48);
-          const seed=sleeve(x,y);
-          return settledDrape?.sample(side+':sleeve',x,y,seed)??seed;
-        }),2.6,trim));
+        piping(hemBack.map(([x,y])=>body(x,y,side,true)),2.5,trim),
+        piping(Array.from({length:49},(_,i)=>sleeve(...sample(edges.sleeve.cuff,i/48))),2.6,trim));
       const pocket=data.pieces['07'].net.map(([x,y])=>clothPos(x+pocketX,y+pocketY,side,4.4));
       const flap=data.pieces['08'].net.map(([x,y])=>flapPos(x+flapX,y+flapY,side,.8));
       clothing.add(piping([...pocket,pocket[0]],1.05,thread),piping([...flap.slice(1),flap[0]],1.1,thread));
@@ -337,7 +283,7 @@ function boot() {
         const point = collar(t,rise,side,layer);
         if(t<=.5||rise===0)return point;
         // Keep the roll above the quilted shoulder while leaving the sewn root on the neckline.
-        shellRay.ray.origin.set(point[0],900+heightOffset,point[2]);
+        shellRay.ray.origin.set(point[0],900,point[2]);
         const contact = shellRay.intersectObject(frontShell,false)[0];
         if(contact) point[1]+=Math.max(0,contact.point.y+3.2-point[1])*smooth(rise/.18);
         return point;
@@ -363,7 +309,7 @@ function boot() {
     const span=(detail?Math.max(123,170/aspect):Math.max(331,376/aspect))/zoom;
     camera.top=span; camera.bottom=-span; camera.right=span*aspect; camera.left=-span*aspect;
     camera.updateProjectionMatrix();
-    const center=new THREE.Vector3(0,(detail?793:677)+heightOffset,detail?25:0);
+    const center=new THREE.Vector3(0,detail?793:677,detail?25:0);
     camera.position.set(center.x+930*Math.sin(yaw)*Math.cos(pitch),center.y+930*Math.sin(pitch),
       center.z+930*Math.cos(yaw)*Math.cos(pitch));
     camera.lookAt(center);
@@ -380,15 +326,13 @@ function boot() {
     zoom=clamp(zoom+Number(button.dataset.zoom)*.15,.73,2.1); render();
   });
   poseEl.addEventListener('change',()=>{buildClothing(); render();});
-  fitSource.addEventListener('change',()=>{buildClothing();render();});
-  formSelect.addEventListener('change',()=>{buildClothing(); applyLighting(); render();});
   function applyLighting(){
     const side=lightEl.value==='collar';
     // The key and rim lights aim at scene coordinates. Orbiting the camera cannot move either light.
     key.position.set(side?560:-350,side?955:1020,side?220:625);
-    key.target.position.set(0,side?793+heightOffset:0,0);
+    key.target.position.set(0,side?793:0,0);
     rim.position.set(400,850,-600);
-    rim.target.position.set(0,side?793+heightOffset:0,0);
+    rim.target.position.set(0,side?793:0,0);
     ambient.intensity=side?.94:1.22;
     key.intensity=side?2.65:2.1;
     rim.intensity=side?.52:.8;
@@ -416,13 +360,11 @@ function boot() {
   const canvas=renderer.domElement;
   const notes=attachNotes({
     canvas,camera,markers,targets,render,
-    saveView:()=>({yaw,pitch,zoom,detail,pose:poseEl.value,light:lightEl.value,model:modelEl.checked,source:fitSource.value,mannequin:formSelect.value,mannequinLabel:formSelect.selectedOptions[0].textContent}),
+    saveView:()=>({yaw,pitch,zoom,detail,pose:poseEl.value,light:lightEl.value,model:modelEl.checked,mannequinLabel}),
     restoreView(view){
       toggleDetail(view.detail,false);
       yaw=view.yaw; pitch=view.pitch; zoom=view.zoom;
       poseEl.value=view.pose; lightEl.value=view.light; modelEl.checked=view.model;
-      formSelect.value=forms.has(view.mannequin)?view.mannequin:'reference';
-      fitSource.value=view.source==='blender'?'blender':'preview';
       form.group.visible=modelEl.checked;
       for(const button of document.querySelectorAll('[data-view]'))button.setAttribute('aria-pressed','false');
       buildClothing();
@@ -458,7 +400,7 @@ function boot() {
   });
   document.querySelector('#reset').addEventListener('click',()=>{
     notes.reset();
-    poseEl.value='lift'; formSelect.value='reference'; fitSource.value='preview'; lightEl.value='soft'; modelEl.checked=true; form.group.visible=true;
+    poseEl.value='lift'; lightEl.value='soft'; modelEl.checked=true; form.group.visible=true;
     yaw=-.24; pitch=.055;
     for(const button of document.querySelectorAll('[data-view]'))button.setAttribute('aria-pressed','false');
     toggleDetail(false); buildClothing(); lightEl.dispatchEvent(new Event('change'));
@@ -467,13 +409,6 @@ function boot() {
   applyLighting();
   fallback.hidden=true;
   new ResizeObserver(render).observe(viewport);
-  fetch(offlineIndexUrl).then(response=>response.ok?response.json():null).then(index=>{
-    if(index?.schemaVersion!==1||index.revision!==release.id)return;
-    snapshots=Object.fromEntries(Object.entries(index.snapshots??{}).filter(([,entry])=>entry.quality?.status==='passed'));
-    if(!Object.keys(snapshots).length)return;
-    document.querySelector('#fit-source-field').hidden=false;
-    updateFitSource();
-  }).catch(()=>{});
   render();
 }
 boot();
