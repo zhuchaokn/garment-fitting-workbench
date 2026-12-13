@@ -257,8 +257,6 @@ function start(){
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   const rim=new THREE.DirectionalLight(0xcfddfe,1.6);
   scene.add(rim,rim.target);
-  const collarKeyOffset=new THREE.Vector3(-475,216,325);
-  const collarRimOffset=new THREE.Vector3(-650,880,-440);
   const mannequin=createMannequin(scene);
   const clothGroup=new THREE.Group();scene.add(clothGroup);
   const marksGroup=new THREE.Group();scene.add(marksGroup);
@@ -356,7 +354,11 @@ function start(){
     rim.intensity=side?1.5:1.64;
     key.target.position.set(0,753*heightScale,side?0:30);
     rim.target.position.set(0,side?753*heightScale:0,0);
-    if(!side){
+    // Aim the side lights in scene coordinates, independently of the viewing angle.
+    if(side){
+      key.position.copy(key.target.position).add(new THREE.Vector3(-475,216,325));
+      rim.position.copy(rim.target.position).add(new THREE.Vector3(-650,880,-440));
+    }else{
       key.position.set(420,1040,620);
       rim.position.set(-650,880,-440);
     }
@@ -525,11 +527,6 @@ function start(){
     const next=viewport.clientWidth+'×'+viewport.clientHeight;
     if(next!==oldSize){renderer.setSize(viewport.clientWidth,viewport.clientHeight,false);oldSize=next;}
     cameraUpdate();
-    if(lightPreset.value==='collar'){
-      // Keep the light direction fixed in the viewer's frame as the collar turns on screen.
-      key.position.copy(collarKeyOffset).applyQuaternion(camera.quaternion).add(key.target.position);
-      rim.position.copy(collarRimOffset).applyQuaternion(camera.quaternion).add(rim.target.position);
-    }
     renderer.render(scene,camera);dirty=false;
   };
   const observer=new ResizeObserver(()=>{dirty=true;});observer.observe(viewport);
