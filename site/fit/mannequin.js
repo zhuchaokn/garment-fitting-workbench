@@ -1,5 +1,5 @@
 import * as THREE from './three.module.js';
-import {arm,armStart,armRadius,armEnd,wrist,heightScale,createTorso,createShoulderContour,makeProfile} from './body-form.js';
+import {arm,armRadius,createTorso,createShoulderContour,makeProfile} from './body-form.js';
 import {buildFormSurface} from './form-surface.js';
 
 const headProfile=makeProfile([
@@ -25,24 +25,20 @@ function ovalDistance(x,z,rx,rz){
 function armDistance(x,y,z,shape){
   const dx=x-shape.shoulder[0],dy=y-shape.shoulder[1];
   const axial=dx*shape.dx+dy*shape.dy;
-  const sample=Math.max(armStart,Math.min(armEnd,axial));
+  const sample=Math.max(shape.start,Math.min(shape.end,axial));
   const radial=dx*shape.rx+dy*shape.ry;
-  const r=Math.max(.15,armRadius(sample));
-  const [rx,rz]=sample>wrist?handProfile(sample/heightScale).map(radius=>radius*heightScale):[r,r];
-  return Math.max(ovalDistance(radial,z,rx,rz),armStart-axial,axial-armEnd);
+  const r=Math.max(.15,armRadius(sample,shape.scale));
+  const [rx,rz]=sample>shape.wrist?handProfile(sample/shape.scale).map(radius=>radius*shape.scale):[r,r];
+  return Math.max(ovalDistance(radial,z,rx,rz),shape.start-axial,axial-shape.end);
 }
 
-function buildCottonForm(form,pose){
+export function createFormDistance(form,pose){
   const scale=form.height/980;
   const torso=createTorso(form);
   const shoulderContour=createShoulderContour(form);
-  const arms=[arm(1,pose,form.shoulderWidth),arm(-1,pose,form.shoulderWidth)];
-  const span=Math.max(form.shoulderWidth/2+Math.abs(arms[0].dx)*armEnd+20,form.hipSize*.22);
-  const depth=Math.max(form.hipSize,form.chestSize)*.175+13;
-  const ground=6*scale;
-  const headTop=form.height;
+  const arms=[arm(1,pose,form.shoulderWidth,scale),arm(-1,pose,form.shoulderWidth,scale)];
   const hipScale=form.hipSize/530;
-  return buildFormSurface(y=>{
+  return y=>{
     const [tx,tz]=torso(y);
     const relative=y/scale;
     const bodyCap=Math.max(410*scale-y,y-852*scale);
@@ -72,7 +68,15 @@ function buildCottonForm(form,pose){
       }
       return distance;
     };
-  },[[-span,span],[ground-9,headTop+8],[-depth,depth]]);
+  };
+}
+
+function buildCottonForm(form,pose){
+  const scale=form.height/980;
+  const a=arm(1,pose,form.shoulderWidth,scale);
+  const span=Math.max(form.shoulderWidth/2+Math.abs(a.dx)*a.end+20,form.hipSize*.22);
+  const depth=Math.max(form.hipSize,form.chestSize)*.175+13;
+  return buildFormSurface(createFormDistance(form,pose),[[-span,span],[6*scale-9,form.height+8],[-depth,depth]]);
 }
 
 export function createMannequin(scene){

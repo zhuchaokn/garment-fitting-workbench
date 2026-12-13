@@ -4,9 +4,10 @@ const clamp=x=>Math.max(0,Math.min(1,x));
 const mix=(a,b,t)=>a+(b-a)*t;
 export const defaultForm=project.mannequin;
 export const heightScale=defaultForm.height/980;
-export const wrist=365*heightScale;
-export const armEnd=408*heightScale;
-export const armStart=-17*heightScale;
+const armStations={start:-17,wrist:365,end:408};
+export const wrist=armStations.wrist*heightScale;
+export const armEnd=armStations.end*heightScale;
+export const armStart=armStations.start*heightScale;
 const stations={hip:458,waist:555,chest:646,neck:822};
 export const measurementHeights=Object.fromEntries(Object.entries(stations).map(([key,height])=>[key,height*heightScale]));
 
@@ -15,40 +16,43 @@ function oval(girth,ratio){
   return [x,x*ratio];
 }
 
-export function arm(side,pose,shoulderWidth=defaultForm.shoulderWidth){
+export function arm(side,pose,shoulderWidth=defaultForm.shoulderWidth,scale=heightScale){
   const angle=pose==='lift'?.68:.17;
   // The shoulder width is measured across the outer form, outside the joint centers.
-  const jointX=shoulderWidth/2-29*heightScale;
-  return {side,shoulder:[side*jointX,747*heightScale,0],dx:side*Math.sin(angle),dy:-Math.cos(angle),
-    rx:side*Math.cos(angle),ry:Math.sin(angle)};
+  const jointX=shoulderWidth/2-29*scale;
+  return {side,scale,shoulder:[side*jointX,747*scale,0],dx:side*Math.sin(angle),dy:-Math.cos(angle),
+    rx:side*Math.cos(angle),ry:Math.sin(angle),start:armStations.start*scale,
+    wrist:armStations.wrist*scale,end:armStations.end*scale};
 }
 
-export function armRadius(t){
-  const relative=t/heightScale;
-  if(t<0)return 29*heightScale*Math.sqrt(Math.max(0,1-(t/armStart)**2));
-  return heightScale*(relative<=154?mix(29,27,clamp(relative/154)):mix(27,19,clamp((relative-154)/211)));
+export function armRadius(t,scale=heightScale){
+  const relative=t/scale;
+  if(t<0)return 29*scale*Math.sqrt(Math.max(0,1-(relative/armStations.start)**2));
+  return scale*(relative<=154?mix(29,27,clamp(relative/154)):mix(27,19,clamp((relative-154)/211)));
 }
 
-export function neckRadii(y,neckSize=defaultForm.neckSize){
-  const baseFlare=1+.12*clamp((stations.neck-y/heightScale)/34);
-  const upperTaper=1-.06*clamp((y/heightScale-stations.neck)/33);
+export function neckRadii(y,neckSize=defaultForm.neckSize,scale=heightScale){
+  const baseFlare=1+.12*clamp((stations.neck-y/scale)/34);
+  const upperTaper=1-.06*clamp((y/scale-stations.neck)/33);
   return oval(neckSize*baseFlare*upperTaper,.93);
 }
 
 export function shoulderHeight(x,z,form){
+  const scale=form.height/980;
   const span=form.shoulderWidth/2;
-  const neckEdge=neckRadii(792*heightScale,form.neckSize)[0];
+  const neckEdge=neckRadii(792*scale,form.neckSize,scale)[0];
   const across=Math.max(0,(Math.abs(x)-neckEdge)/(span-neckEdge));
-  return (783-25*across)*heightScale-.0018*z*z/heightScale;
+  return (783-25*across)*scale-.0018*z*z/scale;
 }
 
 export function createShoulderContour(form){
-  const neckEdge=neckRadii(794*heightScale,form.neckSize)[0];
+  const scale=form.height/980;
+  const neckEdge=neckRadii(794*scale,form.neckSize,scale)[0];
   const span=form.shoulderWidth/2-neckEdge;
   return (x,z)=>{
     const across=Math.min(1.12,Math.max(0,(Math.abs(x)-neckEdge)/span));
     const neckClearance=48*(1-clamp((Math.abs(x)-neckEdge)/12))**2;
-    return (794-43*across-7*across*across+neckClearance)*heightScale-.004*z*z/heightScale;
+    return (794-43*across-7*across*across+neckClearance)*scale-.004*z*z/scale;
   };
 }
 
@@ -74,10 +78,11 @@ export function makeProfile(samples){
 }
 
 export function createTorso(form=defaultForm){
+  const scale=form.height/980;
   const [hipX,hipZ]=oval(form.hipSize,.82);
   const [waistX,waistZ]=oval(form.waistSize,.78);
   const [chestX,chestZ]=oval(form.chestSize,.76);
-  const [neckX,neckZ]=neckRadii(796*heightScale,form.neckSize);
+  const [neckX,neckZ]=neckRadii(796*scale,form.neckSize,scale);
   const halfShoulder=form.shoulderWidth/2;
   const profile=[
     [410,hipX*.71,hipZ*.67],[stations.hip,hipX,hipZ],
@@ -85,8 +90,8 @@ export function createTorso(form=defaultForm){
     [709,chestX*.98,chestZ*.94],[735,Math.max(chestX*.98,halfShoulder*.80),chestZ*.81],
     [752,halfShoulder*.84,chestZ*.73],[769,halfShoulder*.71,chestZ*.63],
     [784,neckX*1.36,neckZ*1.16],[796,neckX,neckZ],
-    [822,...neckRadii(822*heightScale,form.neckSize)],[852,...neckRadii(852*heightScale,form.neckSize)]
+    [822,...neckRadii(822*scale,form.neckSize,scale)],[852,...neckRadii(852*scale,form.neckSize,scale)]
   ];
   const radius=makeProfile(profile);
-  return y=>radius(y/heightScale);
+  return y=>radius(y/scale);
 }

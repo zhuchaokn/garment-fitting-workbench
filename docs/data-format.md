@@ -8,10 +8,11 @@
 | --- | --- | --- |
 | `id` | 小写英文 slug | 浏览器本地标注命名空间，每款独立 |
 | `title`、`size`、`description` | 文本 | 页面标题、参考尺码与款式摘要 |
-| `version`、`aiName` | 文本 | 可选版本标签和 A0 下载文件名。缺省为款式 ID 加 `-a0.ai`。旧输入的 `pdfName` 仍可作为文件名来源，自动换成 `.ai` 后缀 |
+| `version`、`aiName` | 文本 | 可选版本标签和 A0 下载文件名。每轮交付使用新的 `version`，升版后旧点进入历史，本版从空画布开始。缺省为款式 ID 加 `-a0.ai`。旧输入的 `pdfName` 仍可作为文件名来源，自动换成 `.ai` 后缀 |
 | `photos[]` | 数组 | 每项给 `image`、`label`、`alt`，可选 `preview`；技术示意可用 `generated` |
 | `printHelp`、`neckHelp`、`sewing[]` | 文本 | 打印说明、颈围说明和制作要点 |
 | `mannequin` | mm | `height` 身高、`shoulderWidth` 肩宽、`chestSize` 胸围、`waistSize` 腰围、`hipSize` 臀围、`neckSize` 颈围 |
+| `mannequinPresets[]` | 数组、mm | 可选人台型号。每项提供唯一 `id`、显示名 `label` 和与 `mannequin` 相同的六项尺寸。`reference` 指向基准人台，由页面生成。 |
 | `plaid` | mm、颜色 | `style` 可选 `solid` 或 `plaid`，`width/height` 重复间距，`firstX/firstY` 对格偏移，`baseColor/lineColor` 支持六位十六进制 |
 | `plaid.warpGapMm/warpWidthMm` | mm | 经向双线的间距和线宽 |
 | `plaid.weftGapMm/weftWidthMm` | mm | 纬向双线的间距和线宽 |

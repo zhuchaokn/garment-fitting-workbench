@@ -20,14 +20,16 @@
 | Illustrator 分层矢量写入 | [workbench/illustrator.py](../../workbench/illustrator.py) 的 `IllustratorSheet` |
 | 配置导出、反馈修订号、HTML 和构建清单 | [workbench/site.py](../../workbench/site.py) 的 `build_site()` 和 [templates/](../../templates/) |
 | 参考图切换和图片放大 | [site/page.js](../../site/page.js) |
-| 试穿交互、侧光、视角及标注 | [site/fit/viewer.js](../../site/fit/viewer.js) |
+| 试穿交互、侧光、视角及标注落点 | [site/fit/viewer.js](../../site/fit/viewer.js) |
+| 按款式和修订号读写标注与历史 | [site/fit/note-store.js](../../site/fit/note-store.js) |
 | 肩颈曲面、人台与碰撞轮廓 | [site/fit/body-form.js](../../site/fit/body-form.js)、[site/fit/form-surface.js](../../site/fit/form-surface.js)、[site/fit/mannequin.js](../../site/fit/mannequin.js) |
-| 衣片初始装配、布料约束、贴图和领边 | [site/fit/assembly.js](../../site/fit/assembly.js)、[site/fit/cloth.js](../../site/fit/cloth.js)、[site/fit/materials.js](../../site/fit/materials.js)、[site/fit/collar-finish.js](../../site/fit/collar-finish.js) |
+| 拉链夹克初始装配、布料约束、贴图和领边 | [site/fit/assembly.js](../../site/fit/assembly.js)、[site/fit/cloth.js](../../site/fit/cloth.js)、[site/fit/materials.js](../../site/fit/materials.js)、[site/fit/collar-finish.js](../../site/fit/collar-finish.js) |
+| 共用布料步进、人体碰撞和开襟衣身适配 | [site/fit/cloth-solver.js](../../site/fit/cloth-solver.js)、[site/fit/body-collision.js](../../site/fit/body-collision.js)、[site/fit/shell-drape.js](../../site/fit/shell-drape.js) |
 | 分步平面缝制图 | [site/fit/sewing-plan.js](../../site/fit/sewing-plan.js) 的 `sewingSteps` |
 | 示例输入与回归 | [examples/child-jacket](../../examples/child-jacket)、[tests/](../../tests/) |
 
 ## 改造边界
 
-- 换同类夹克的图、尺寸、面料或净样，从独立款式目录开始。当前 3D 装配、打印排版和工序图依赖夹克角色和边名。增加新衣型时，沿用通用净缝校验，并为新部件补齐构建与浏览器映射。
+- 换同类夹克的图、尺寸、面料或净样，从独立款式目录开始。当前 3D 装配、打印排版和工序图依赖夹克角色和边名。增加新衣型时，沿用通用净缝校验，并为新部件补齐构建与浏览器映射。开襟款可以将按净样编译的衣身和袖片、对应的边界缝线及初始位置交给共用求解器，再把领片和辅件附着到落稳的衣身。
 - 纸样和人台配置用毫米，浏览器中部分人体读数显示为厘米。换算集中在页面边界，便于用纸样坐标回查标注。
 - 反馈修订号由网格版本及款式版本、纹理、人体、材料和默认值派生。浏览器在款式和修订号下保存标注。复核反馈时用相应版本的输入重建页面。

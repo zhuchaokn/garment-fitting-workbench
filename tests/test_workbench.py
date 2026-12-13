@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from PIL import Image
 
+from workbench.config import load_config
 from workbench.mesh import compile_pattern
 from workbench.pattern import InputError, validate
 from workbench.printouts import generate_ai, rectangle
@@ -117,6 +118,49 @@ class BuildTest(unittest.TestCase):
             self.assertIn("(Front) Tx", (Path(temp)/files[0]).read_text())
             self.assertIn("(Back) Tx", (Path(temp)/files[1]).read_text())
 
+    def test_version_bump_changes_fit_revision_without_changing_pattern(self):
+        with TemporaryDirectory() as temporary:
+            project = Path(temporary)/"project"
+            output = Path(temporary)/"output"
+            copytree(EXAMPLE, project)
+            config = project/"garment.json"
+            garment = json.loads(config.read_text())
+            command = [sys.executable, "-m", "workbench", "build", str(project), "--out", str(output), "--json"]
+
+            def build_version(version):
+                config.write_text(json.dumps({**garment, "version": version}))
+                result = run(command, cwd=ROOT, capture_output=True, text=True, check=True)
+                manifest = json.loads(result.stdout)
+                self.assertEqual(manifest["garment"]["version"], version)
+                source = (output/"fit"/"release.js").read_text()
+                self.assertIn(f'"id":"{manifest["revision"]}","label":"{version}"', source)
+                self.assertTrue((output/"fit"/"note-store.js").is_file())
+                return manifest
+
+            v2, v3 = build_version("V2"), build_version("V3")
+            self.assertEqual(v2["patternRevision"], v3["patternRevision"])
+            self.assertNotEqual(v2["revision"], v3["revision"])
+
+    def test_mannequin_presets_require_unique_ids_and_complete_measurements(self):
+        with TemporaryDirectory() as temporary:
+            project = Path(temporary)/"project"
+            copytree(EXAMPLE, project)
+            path = project/"garment.json"
+            config = json.loads(path.read_text())
+            presets = config["mannequinPresets"]
+            presets[0]["id"] = "reference"
+            path.write_text(json.dumps(config))
+            with self.assertRaisesRegex(InputError, "unique lowercase slug"):
+                load_config(project)
+            presets[0]["id"] = "wide"
+            del presets[0]["height"]
+            path.write_text(json.dumps(config))
+            with self.assertRaisesRegex(InputError, r"mannequinPresets\[0\]\.height"):
+                load_config(project)
+            del config["mannequinPresets"]
+            path.write_text(json.dumps(config))
+            self.assertEqual(load_config(project)["mannequinPresets"], [])
+
     def test_rebuild_with_user_photo_and_config(self):
         with TemporaryDirectory() as temp:
             project, output = Path(temp)/"inputs", Path(temp)/"site"
@@ -136,6 +180,8 @@ class BuildTest(unittest.TestCase):
             self.assertEqual(first.returncode, 0, first.stderr)
             html = (output/"index.html").read_text()
             self.assertIn("105 cm", html)
+            self.assertIn('<option value="full-98">宽胸肩（演示） · 98 cm</option>', html)
+            self.assertIn('"mannequinPresets":', (output/"project.js").read_text())
             self.assertIn('value="rest" selected', html)
             self.assertIn("配置测试", html)
             self.assertIn('href="https://github.com/zhuchaokn/garment-fitting-workbench"', html)
