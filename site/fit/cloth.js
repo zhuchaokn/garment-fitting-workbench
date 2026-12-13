@@ -1,6 +1,6 @@
 import pattern from './pattern-data.js';
 import {bands,woven} from './materials.js';
-import {arm,armRadius,wrist,defaultForm,heightScale,createTorso,shoulderHeight} from './body-form.js';
+import {arm,armRadius,defaultForm,heightScale,createTorso,shoulderHeight} from './body-form.js';
 
 const clamp = (x, lo=0, hi=1) => Math.min(hi, Math.max(lo,x));
 const mix = (a,b,t) => a+(b-a)*t;
@@ -66,8 +66,8 @@ function body(x,y,which,side){
   const yy=shoulderY-y-7*outerShoulder;
   return [xx,yy,z];
 }
-function sleeve(x,y,side,pose,shoulderWidth){
-  const armModel=arm(side,pose,shoulderWidth);
+function sleeve(x,y,armModel,shoulderLift){
+  const {side}=armModel;
   const front=x<=0;
   const cap=front?marks.frontCap:marks.backCap;
   const boundary=front?marks.frontArm:marks.backArm;
@@ -75,6 +75,7 @@ function sleeve(x,y,side,pose,shoulderWidth){
   const capY=pointAt(cap,capT)[1];
   const [bx,by]=pointAt(boundary,capT);
   const sewn=body(bx,by,front?0:1,side);
+  sewn[1]+=shoulderLift;
   const cuff=marks.sleeves[1].cuff;
   const [cuffX,cuffY]=pattern.vertices[front?cuff[0]:cuff.at(-1)];
   const end=Math.abs(cuffX);
@@ -160,19 +161,22 @@ function clothSurface(position,triangles,u,y,nx,nz){
 }
 
 export function createSimulation(parameters) {
-  const {pose,thickness,stiffness,shoulder=true,hemRatio=.83,cuffRatio=.79,shoulderWidth=defaultForm.shoulderWidth,chestSize=defaultForm.chestSize,waistSize=defaultForm.waistSize,hipSize=defaultForm.hipSize,neckSize=defaultForm.neckSize}=parameters;
+  const {pose,thickness,stiffness,shoulder=true,hemRatio=.83,cuffRatio=.79,height=defaultForm.height,shoulderWidth=defaultForm.shoulderWidth,chestSize=defaultForm.chestSize,waistSize=defaultForm.waistSize,hipSize=defaultForm.hipSize,neckSize=defaultForm.neckSize}=parameters;
   const material=woven(stiffness,thickness);
-  const form={...defaultForm,shoulderWidth,chestSize,waistSize,hipSize,neckSize};
+  const form={...defaultForm,height,shoulderWidth,chestSize,waistSize,hipSize,neckSize};
+  const scale=height/980;
+  const shoulderLift=792*(scale-heightScale);
   const torso=createTorso(form);
   const initial=new Float32Array(count*3);
   const inverseMass=new Float32Array(count);
-  const armModels=[arm(1,pose,shoulderWidth),arm(-1,pose,shoulderWidth)];
+  const armModels=[arm(1,pose,shoulderWidth,scale),arm(-1,pose,shoulderWidth,scale)];
   const bodyRadii=new Float32Array(230*2);
-  for(let i=0;i<230;i++)bodyRadii.set(torso((400+i*2)*heightScale),2*i);
+  for(let i=0;i<230;i++)bodyRadii.set(torso((400+i*2)*scale),2*i);
   for(let i=0;i<clothCount;i++){
     const [x,y,kind,side]=pattern.vertices[i];
     const xy=kind===0?body(x,y,kind,side):kind===1?body(Math.abs(x),y,kind,x>=0?1:-1):
-      kind===2?sleeve(x,y,side,pose,shoulderWidth):collar(x,y,side);
+      kind===2?sleeve(x,y,armModels[side===1?0:1],shoulderLift):collar(x,y,side);
+    if(kind!==2)xy[1]+=shoulderLift;
     initial.set(xy,3*i);
     inverseMass[i]=kind===3?.75:1;
     if(kind<2)inverseMass[i]=mix(1,.36,clamp(1-y/52)*clamp(1-Math.max(0,Math.abs(x)-64)/95));
@@ -183,7 +187,7 @@ export function createSimulation(parameters) {
     const cutRatio=cut/net;
     const ratio=Math.min(cutRatio,side?cuffRatio:hemRatio);
     const casingRatio=Math.min(cutRatio,.34+.66*ratio);
-    const model=side?arm(side,pose,shoulderWidth):null;
+    const model=side?armModels[side===1?0:1]:null;
     const lower=[];
     const flat=side?0:4;
     const lengthPerStitch=net/(side?indices.length:indices.length-1);
@@ -287,7 +291,7 @@ export function createSimulation(parameters) {
   function collide(i){
     const j=i*3;
     let x=position[j],y=position[j+1],z=position[j+2];
-    const modelHeight=y/heightScale;
+    const modelHeight=y/scale;
     if(modelHeight>410&&modelHeight<855){
       const index=2*clamp(Math.floor((modelHeight-400)/2),0,229);
       // A small shoulder allowance covers the curvature between cloth vertices.
@@ -302,11 +306,11 @@ export function createSimulation(parameters) {
     for(const a of armModels){
       if(x*a.side<shoulderWidth*.33||modelHeight>786)continue;
       const x0=x-a.shoulder[0],y0=y-a.shoulder[1];
-      const t=clamp(x0*a.dx+y0*a.dy,4,wrist);
+      const t=clamp(x0*a.dx+y0*a.dy,4,a.wrist);
       const cx=a.shoulder[0]+t*a.dx,cy=a.shoulder[1]+t*a.dy;
       const dx=x-cx,dy=y-cy;
       const d=Math.hypot(dx,dy,z);
-      const radius=armRadius(t)+gap+3;
+      const radius=armRadius(t,scale)+gap+3;
       if(d>.001&&d<radius){
         const blend=clamp((784-modelHeight)/23)*clamp((x*a.side-shoulderWidth*.33)/24);
         const correction=1+(radius/d-1)*blend;
