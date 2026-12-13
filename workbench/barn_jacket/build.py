@@ -15,7 +15,7 @@ from shapely.geometry import LineString, Point, Polygon, box
 
 from .draft import make_draft
 from ..config import load_json, validate_mannequin
-from ..site import artwork_files, build_manifest, build_release, illustrator_links, module
+from ..site import artwork_files, build_manifest, build_release, illustrator_links, module, write_site_index
 
 ROOT = Path(__file__).resolve().parent
 WORKBENCH = ROOT.parents[1]
@@ -220,8 +220,7 @@ def build(project, out, work, *, text_assets=False):
         "schemaVersion":1, "revision":revision, "snapshots":{},
     })+"\n")
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2)+"\n")
-    content = content.replace('./fit/viewer.js"', f'./fit/viewer.js?v={revision}"')
     content = (content.replace("__VERSION__", escape(draft.version))
                .replace("__PATTERN_REVISION__", pattern_revision))
-    (out / "index.html").write_text(content)
+    write_site_index(out, content)
     return manifest

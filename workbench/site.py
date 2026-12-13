@@ -5,6 +5,7 @@ from shutil import copy2, copytree
 from string import Template
 from urllib.parse import quote
 import json
+import re
 
 from .config import photo_path
 from .illustrator import A0
@@ -25,6 +26,33 @@ def render(file, **values):
 def module(path, name, data):
     export = "export default " if name is None else f"export const {name} = "
     path.write_text(export + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
+
+
+_MODULE_IMPORT = re.compile(
+    r"""^(?P<prefix>[ \t]*(?:import\s+(?:[\w$*,\s]*(?:\{[^}]*\})?\s*\bfrom\s+)?|"""
+    r"""export\s+(?:\{[^}]*\}|\*(?:\s+as\s+[\w$]+)?)\s+from\s+))"""
+    r"""(?P<quote>['"])(?P<path>\.{1,2}/[\w./-]+\.js)(?P=quote)""",
+    re.MULTILINE,
+)
+_MODULE_SCRIPT = re.compile(r'(<script type="module" src=")(\./[\w./-]+\.js)(")')
+
+
+def write_site_index(out, html):
+    paths = sorted([out/"page.js", out/"project.js", *(out/"fit").glob("*.js")])
+    scripts = {path: path.read_bytes() for path in paths}
+    fingerprint = sha256()
+    for path, source in scripts.items():
+        fingerprint.update(path.relative_to(out).as_posix().encode() + b"\0")
+        fingerprint.update(sha256(source).digest())
+    query = "?v=" + fingerprint.hexdigest()[:12]
+
+    for path, source in scripts.items():
+        updated = _MODULE_IMPORT.sub(
+            r"\g<prefix>\g<quote>\g<path>" + query + r"\g<quote>", source.decode("utf-8"),
+        ).encode("utf-8")
+        if updated != source:
+            path.write_bytes(updated)
+    (out/"index.html").write_text(_MODULE_SCRIPT.sub(r"\1\2" + query + r"\3", html), encoding="utf-8")
 
 
 def build_release(out, anchor_revision, settings, *, previous=()):
@@ -138,7 +166,7 @@ def build_site(out, project, garment, pattern, mesh, report, files, *, text_asse
         label = f'{option["label"]} · {option["height"]/10:g} cm'
         form_options.append(f'<option value="{escape(option["id"], quote=True)}">{escape(label)}</option>')
     version = escape(garment["version"])
-    (out/"index.html").write_text(render(
+    write_site_index(out, render(
         "page.html", title=escape(garment["title"]), version=version,
         display_title="<wbr>".join(f"<span>{escape(part)}</span>" for part in garment.get("titleParts", [garment["title"]])),
         description=escape(garment["description"], quote=True),
@@ -154,5 +182,5 @@ def build_site(out, project, garment, pattern, mesh, report, files, *, text_asse
         plates="\n".join(plates), print_help=escape(garment["printHelp"]),
         sewing="".join(f"<li>{escape(item)}</li>" for item in garment["sewing"]),
         note_dialog=(ROOT/"templates"/"note-dialog.html").read_text(encoding="utf-8"),
-    ), encoding="utf-8")
+    ))
     return build_manifest(out, garment, revision, mesh["version"], report, files)

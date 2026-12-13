@@ -15,6 +15,7 @@ from workbench.mesh import compile_pattern
 from workbench.offline import inspect_pose_quality
 from workbench.pattern import InputError, validate
 from workbench.printouts import generate_ai, rectangle
+from workbench.site import write_site_index
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -136,6 +137,7 @@ class BuildTest(unittest.TestCase):
                 source = (output/"fit"/"release.js").read_text()
                 self.assertIn(f'"id":"{manifest["revision"]}","label":"{version}"', source)
                 self.assertTrue((output/"fit"/"note-store.js").is_file())
+                self.assertRegex((output/"index.html").read_text(), r'\./fit/viewer\.js\?v=[a-f0-9]{12}"')
                 return manifest
 
             v2, v3 = build_version("V2"), build_version("V3")
@@ -196,6 +198,37 @@ class BuildTest(unittest.TestCase):
             self.assertEqual(data["panels"]["front_l"]["edges"]["hem"]["points"][0], [187,420])
             self.assertEqual(data["panels"]["sleeve_l"]["edges"]["cuff"]["points"][0][1], 350)
             self.assertTrue((output/"fit"/"offline-input.js").is_file())
+            html = (output/"index.html").read_text()
+            key = html.split('./fit/viewer.js?v=', 1)[1].split('"', 1)[0]
+            self.assertIn(f'./page.js?v={key}"', html)
+            self.assertIn(f'./fit/assembly.js?v={key}"', html)
+            for script, dependency in (
+                ("viewer.js", "./shell-drape.js"),
+                ("shell-drape.js", "./mannequin.js"),
+                ("mannequin.js", "./body-form.js"),
+                ("body-form.js", "../project.js"),
+            ):
+                self.assertIn(f"'{dependency}?v={key}'", (output/"fit"/script).read_text())
+
+    def test_module_urls_change_when_only_a_dependency_changes(self):
+        with TemporaryDirectory() as temporary:
+            output = Path(temporary)
+            (output/"fit").mkdir()
+            html = '<script type="module" src="./page.js"></script>'
+
+            def build(value):
+                (output/"page.js").write_text('import {\n  data\n} from "./fit/data.js";\n')
+                (output/"fit"/"data.js").write_text(f"export const data = {value};\n")
+                (output/"project.js").write_text("export const project = {};\n")
+                write_site_index(output, html)
+                return (output/"index.html").read_text(), (output/"page.js").read_text()
+
+            first = build(1)
+            self.assertEqual(build(1), first)
+            updated_html, updated_script = build(2)
+            self.assertNotEqual(updated_html, first[0])
+            key = updated_html.split("?v=", 1)[1].split('"', 1)[0]
+            self.assertIn(f'"./fit/data.js?v={key}"', updated_script)
 
     def test_rebuild_with_user_photo_and_config(self):
         with TemporaryDirectory() as temp:
