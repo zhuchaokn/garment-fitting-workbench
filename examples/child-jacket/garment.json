@@ -53,6 +53,28 @@
     "hipSize": 530,
     "neckSize": 255
   },
+  "mannequinPresets": [
+    {
+      "id": "full-98",
+      "label": "宽胸肩（演示）",
+      "height": 980,
+      "shoulderWidth": 286,
+      "chestSize": 570,
+      "waistSize": 524,
+      "hipSize": 550,
+      "neckSize": 263
+    },
+    {
+      "id": "tall-104",
+      "label": "较高（演示）",
+      "height": 1040,
+      "shoulderWidth": 281,
+      "chestSize": 552,
+      "waistSize": 516,
+      "hipSize": 555,
+      "neckSize": 261
+    }
+  ],
   "material": {
     "name": "中等挺度梭织面料",
     "thicknessMm": 1.8,

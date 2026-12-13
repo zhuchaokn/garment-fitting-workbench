@@ -60,9 +60,15 @@ def build_site(out, project, garment, pattern, mesh, report, files, *, text_asse
     license_file = "LICENSE.txt" if text_assets else "LICENSE"
     copy2(ROOT / "LICENSE", out / license_file)
     module(out/"fit"/"pattern-data.js", None, mesh)
-    module(out/"project.js", "project", {key: garment[key] for key in ("id", "feedbackTitle", "plaid", "mannequin", "material", "defaults")})
-    release_input = json.dumps({key: garment[key] for key in ("id", "version", "plaid", "mannequin", "material", "defaults")},
-                               ensure_ascii=False, sort_keys=True)
+    project_data = {key: garment[key] for key in ("id", "feedbackTitle", "plaid", "mannequin", "material", "defaults")}
+    presets = garment.get("mannequinPresets", [])
+    if presets:
+        project_data["mannequinPresets"] = presets
+    module(out/"project.js", "project", project_data)
+    release_settings = {key: garment[key] for key in ("id", "version", "plaid", "mannequin", "material", "defaults")}
+    if presets:
+        release_settings["mannequinPresets"] = presets
+    release_input = json.dumps(release_settings, ensure_ascii=False, sort_keys=True)
     from hashlib import sha256
     revision = sha256((mesh["version"] + release_input).encode()).hexdigest()[:12]
     module(out/"fit"/"release.js", "releases", [{"id": revision, "label": garment["version"]}])
@@ -122,6 +128,10 @@ def build_site(out, project, garment, pattern, mesh, report, files, *, text_asse
         ("肩缝长度", perimeter(front["shoulder"]["points"])),
         ("单侧袖口开口", mesh["bands"]["cuff"]["openingMm"])
     ]
+    form_options = [f'<option value="reference">基准人台 · {body["height"]/10:g} cm</option>']
+    for option in presets:
+        label = f'{option["label"]} · {option["height"]/10:g} cm'
+        form_options.append(f'<option value="{escape(option["id"], quote=True)}">{escape(label)}</option>')
     version = escape(garment["version"])
     (out/"index.html").write_text(render(
         "page.html", title=escape(garment["title"]), version=version,
@@ -132,7 +142,9 @@ def build_site(out, project, garment, pattern, mesh, report, files, *, text_asse
         measurements="".join(f"<div><dt>{label}</dt><dd>{length/10:.1f} cm</dd></div>" for label,length in dimensions),
         workbench=render("workbench.html", fallback="generated/flat-front.png", version=version,
                          neck_help=escape(garment["neckHelp"]), body_height=f'{body["height"]/10:g}',
-                         material_name=escape(garment["material"]["name"]), **form),
+                         material_name=escape(garment["material"]["name"]),
+                         mannequin_hidden="" if presets else " hidden",
+                         mannequin_options="".join(form_options), **form),
         downloads=illustrator_links(files), license_file=license_file,
         plates="\n".join(plates), print_help=escape(garment["printHelp"]),
         sewing="".join(f"<li>{escape(item)}</li>" for item in garment["sewing"]),

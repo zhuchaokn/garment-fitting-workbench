@@ -39,6 +39,15 @@ def photo_path(project, value):
     return path
 
 
+def validate_mannequin(man, where):
+    for key in ("height", "shoulderWidth", "chestSize", "waistSize", "hipSize", "neckSize"):
+        value = number(man.get(key), f"{where}.{key}")
+        if not 50 < value < 2200:
+            raise InputError(f"{where}.{key} must be a plausible measurement in mm")
+    if man["shoulderWidth"] < man["neckSize"] / 2:
+        raise InputError(f"{where} shoulder width is too narrow for the neck circumference")
+
+
 def load_config(project):
     data = load_json(project / "garment.json")
     for key in ("id", "title", "size", "description", "printHelp", "neckHelp"):
@@ -64,12 +73,20 @@ def load_config(project):
     if "titleParts" in data and not all(isinstance(part, str) for part in required(data, "titleParts", list, "garment")):
         raise InputError("titleParts must contain strings")
     man = required(data, "mannequin", dict, "garment")
-    for key in ("height", "shoulderWidth", "chestSize", "waistSize", "hipSize", "neckSize"):
-        value = number(man.get(key), "mannequin." + key)
-        if not 50 < value < 2200:
-            raise InputError(f"mannequin.{key} must be a plausible measurement in mm")
-    if man["shoulderWidth"] < man["neckSize"] / 2:
-        raise InputError("mannequin shoulder width is too narrow for the neck circumference")
+    validate_mannequin(man, "mannequin")
+    data.setdefault("mannequinPresets", [])
+    ids = {"reference"}
+    for i, preset in enumerate(required(data, "mannequinPresets", list, "garment")):
+        where = f"mannequinPresets[{i}]"
+        if not isinstance(preset, dict):
+            raise InputError(f"{where} must be an object")
+        preset_id = required(preset, "id", str, where)
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", preset_id) or preset_id in ids:
+            raise InputError(f"{where}.id must be a unique lowercase slug")
+        ids.add(preset_id)
+        if not required(preset, "label", str, where).strip():
+            raise InputError(f"{where}.label cannot be empty")
+        validate_mannequin(preset, where)
 
     custom = required(data, "material", dict, "garment")
     preset = custom.get("preset", "medium-woven")
