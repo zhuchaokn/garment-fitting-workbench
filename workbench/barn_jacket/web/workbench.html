@@ -1,0 +1,57 @@
+<section class="workbench" aria-label="试穿视图和控制面板">
+  <div class="stage">
+    <div class="stage-scene">
+      <div class="stage-header">
+        <div class="axes" aria-label="预设视角">
+          <button type="button" data-view="front" aria-pressed="false">正面</button>
+          <button type="button" data-view="side" aria-pressed="false">侧面</button>
+          <button type="button" data-view="back" aria-pressed="false">背面</button>
+        </div>
+        <button id="mark" type="button" aria-pressed="false" disabled>在衣服上标注</button>
+      </div>
+      <div id="viewport">
+        <div id="fallback"><span id="fallback-note" role="status">正在加载 3D 外套…</span></div>
+      </div>
+      <div class="zoom-controls" aria-label="试穿画面缩放">
+        <button type="button" data-zoom="-1" aria-label="缩小">−</button>
+        <button type="button" data-zoom="1" aria-label="放大">＋</button>
+      </div>
+      <div class="stage-footer"><span id="fit-status" role="status">正在准备布料模拟…</span><span>拖动旋转</span></div>
+    </div>
+  </div>
+  <aside class="settings">
+    <h3>试穿设置</h3>
+    <p id="form-summary" class="form-reference"></p>
+    <label id="fit-source-field" for="fit-source" class="select" hidden>试穿结果<select id="fit-source"><option value="browser">浏览器求解</option><option value="blender">Blender 离线对照</option></select></label>
+    <label for="mannequin-preset" class="select">人台型号<select id="mannequin-preset">__FORM_OPTIONS__</select></label>
+    <label for="pose" class="select">姿势<select id="pose"><option value="lift" selected>轻抬臂</option><option value="rest">自然垂臂</option></select></label>
+    <label for="light" class="select">灯光<select id="light"><option value="soft">试衣柔光</option><option value="collar">领口侧光</option></select></label>
+    <button id="collar-view" type="button" aria-pressed="false">领口近看</button>
+    <div class="model-row"><label><input id="model" type="checkbox" checked>显示人台</label><button type="button" id="reset">重置</button></div>
+    <p class="fit-sizing">试样时重点核对叠穿松量、立领松量和袖口过手量。</p>
+  </aside>
+</section>
+<section class="feedback" data-pattern-revision="__PATTERN_REVISION__">
+  <div class="section-title">
+    <h3>本版试穿标注 <span class="copy-state">__VERSION__</span></h3>
+    <button id="copy-notes" type="button" disabled>一键复制本版新增</button>
+  </div>
+  <p id="notes-empty">点「在衣服上标注」，再点选 3D 衣片。</p>
+  <p id="review-count">0 条待复制</p>
+  <p id="copy-status" role="status"></p>
+  <div id="copy-manual" hidden><label for="copy-text">复制本版反馈</label><textarea id="copy-text" rows="5" readonly></textarea></div>
+  <ul id="notes"></ul>
+  <details id="notes-history" hidden>
+    <summary>历史版本标注 · <span id="history-count"></span></summary>
+    <div id="history-list"></div>
+  </details>
+</section>
+<section class="assembly barn-sewing" aria-labelledby="assembly-title">
+  <div class="section-title"><h3 id="assembly-title">分步缝制</h3></div>
+  <nav id="sewing-steps" aria-label="选择缝制步骤"></nav>
+  <div class="sewing-heading"><div><h3 id="sewing-title" aria-live="polite"></h3><p id="sewing-detail"></p></div>
+    <button id="sewing-repeat" type="button">重播本步</button>
+  </div>
+  <div id="sewing-diagrams"></div>
+  <div class="sewing-legend"><span>橙线表示本步车缝或包边</span><span>虚线表示定位</span></div>
+</section>

@@ -63,6 +63,18 @@ python -m workbench build my-jacket --out dist
 
 当前适配器的工序和 3D 身体映射针对左右镜像的童装夹克。另一种衣型可先沿用独立缝边检查，然后编写自己的网格映射和工序表。夹克内的换尺可用成比例的净样和独立人体数据；成年人体或大幅改型需要另行验证比例和姿态。
 
+### 开襟绗棉款的一步构建
+
+从 [绗棉夹克示例](../examples/barn-jacket/) 开始，只修改 `inputs` 下的配置。用下列命令生成可静态托管的纸样和试穿网页。
+
+```sh
+python -m workbench barn-jacket examples/barn-jacket --out dist-barn --text-assets
+```
+
+在构建命令加 `--blender /path/to/blender --form reference --form tall-104 --frames 30` 可同时烘焙两个人台的垂臂与轻抬臂。Node.js 与 Blender 只在构建时运行。离线结果通过人台穿透检查后，网页显示「试穿结果」切换。衣身明显穿透时，烘焙失败并保留已有构建，浏览器求解仍可单独构建和查看。纸样仍以原名下载。已构建的网页也可用 `python -m workbench bake --help` 补做对照。
+
+离线对照从浏览器已落稳的衣身和同一个人台起步，由 Blender 继续求解，适合比较两种结果的局部垂感。先按缝线采样合并网格，再按净样面积与面料克重折算质量。领片、袋盖和包边继续依附衣身。离线烘焙不会改变 A0 纸样。交付参数变化时提升版本再构建。
+
 ## 6. 脚本与 Agent 调用
 
 ```sh

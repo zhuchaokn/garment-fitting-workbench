@@ -191,5 +191,16 @@ export function simulateShell(shells,seams,form,pose,guide){
       geometry.computeBoundingSphere();
     }
   }
-  return {step,sample,update,closeSeams};
+  function useSnapshot(snapshot){
+    for(const [id,{paper}] of panels){
+      const values=snapshot?.[id];
+      if(!Array.isArray(values)||values.length!==paper.count*3||!values.every(Number.isFinite)){
+        throw new Error('Offline shell does not match the paper mesh: '+id);
+      }
+    }
+    for(const [id,{start}] of panels)position.set(snapshot[id],start*3);
+    update();
+  }
+
+  return {step,sample,update,closeSeams,useSnapshot};
 }

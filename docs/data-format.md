@@ -73,3 +73,19 @@
 缝合引用可用 `reverse` 反转。如果两边各用不止一条边，依实际顺序排列，接头用同名记号连起来。默认 `easeMm=0`，正数表示 B 边比 A 边长，负数表示 A 边预留吃势。网格适配器要求左右镜像件共用纸样坐标，展现在 3D 中时按 `side` 区分。
 
 翻领拉链夹克的固定角色是 `front_left`、`front_right`、`back`、`sleeve_left`、`sleeve_right`、`collar_left` 和 `collar_right`。部件所需边名与顺序以 [适配器清单](../workbench/mesh.py) 和示例文件为准。只调用 `check` 时可使用自定义角色和边名。
+
+
+## 开襟绗棉夹克输入
+
+复制 [绗棉夹克示例](../examples/barn-jacket/) 后，可在款式目录的 `inputs` 下编辑 JSON。该适配器提供按扣开襟、外张立领、贴袋和包边的固定版式。
+
+| 文件 | 用途 |
+| --- | --- |
+| `style.json` | 款式 ID、名称、尺码标签、成衣胸围、衣长、袖长、前后领深和领角长度。尺寸均用毫米，支持范围见 [版式参数](../workbench/barn_jacket/draft.py)。 |
+| `mannequins.json` | 基准人台 `reference` 与可选型号 `presets`。每个人台填写六项毫米尺寸。 |
+| `quilting.json` | 斜向菱格的宽度、角度和布面颜色。 |
+| `release.json` | 当前 `version` 和可选的历史修订号。 |
+| `reference.jpg` | 可选的款式参考图片。 |
+| `offline-material.json` | Blender 对照参数。克重使用 g/m²，其余包括拉伸、压缩、剪切、弯曲、摩擦和碰撞间隙。示例为估值。 |
+
+变更尺寸后构建会重新计算净缝线、裁片、排版和试穿网格。不同款式结构通过独立适配器接入。

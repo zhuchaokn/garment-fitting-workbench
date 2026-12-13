@@ -19,6 +19,7 @@
 | A0 排版、缝份、线稿 | [workbench/printouts.py](../../workbench/printouts.py) 的 `generate_ai()` 和 `generate_pngs()` |
 | Illustrator 分层矢量写入 | [workbench/illustrator.py](../../workbench/illustrator.py) 的 `IllustratorSheet` |
 | 配置导出、反馈修订号、HTML 和构建清单 | [workbench/site.py](../../workbench/site.py) 的 `build_site()` 和 [templates/](../../templates/) |
+| 开襟绗棉版式、上线静态包及离线对照 | [workbench/barn_jacket/](../../workbench/barn_jacket/)、[workbench/offline.py](../../workbench/offline.py) |
 | 参考图切换和图片放大 | [site/page.js](../../site/page.js) |
 | 试穿交互、侧光、视角及标注落点 | [site/fit/viewer.js](../../site/fit/viewer.js) |
 | 按款式和修订号读写标注与历史 | [site/fit/note-store.js](../../site/fit/note-store.js) |

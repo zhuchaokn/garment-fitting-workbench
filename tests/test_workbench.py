@@ -12,6 +12,7 @@ from PIL import Image
 
 from workbench.config import load_config
 from workbench.mesh import compile_pattern
+from workbench.offline import inspect_pose_quality
 from workbench.pattern import InputError, validate
 from workbench.printouts import generate_ai, rectangle
 
@@ -160,6 +161,41 @@ class BuildTest(unittest.TestCase):
             del config["mannequinPresets"]
             path.write_text(json.dumps(config))
             self.assertEqual(load_config(project)["mannequinPresets"], [])
+
+    def test_offline_review_rejects_broken_sleeve_before_it_can_be_displayed(self):
+        measurements = [{"id":"1:sleeve", "offline":{"maxPenetrationMm":25.78,"penetrationRate":.0368}}]
+        with self.assertRaisesRegex(InputError, "1:sleeve penetrates"):
+            inspect_pose_quality(measurements, "reference", "rest")
+        measurements[0]["offline"] = {"maxPenetrationMm":2.8,"penetrationRate":.001}
+        self.assertEqual(inspect_pose_quality(measurements, "reference", "rest")["status"], "passed")
+
+    def test_barn_jacket_builds_from_dimensions_and_prepares_hosted_assets(self):
+        with TemporaryDirectory() as temporary:
+            project = Path(temporary)/"project"
+            output = Path(temporary)/"site"
+            copytree(ROOT/"examples"/"barn-jacket", project)
+            config = project/"inputs"/"style.json"
+            style = json.loads(config.read_text())
+            command = [sys.executable, "-m", "workbench", "barn-jacket", str(project),
+                       "--out", str(output), "--text-assets", "--json"]
+            original = run(command, cwd=ROOT, capture_output=True, text=True, check=True)
+            first = json.loads(original.stdout)
+            style.update(chestMm=736, bodyLengthMm=420, sleeveLengthMm=350, backCollarDepthMm=36)
+            config.write_text(json.dumps(style))
+            updated = run(command, cwd=ROOT, capture_output=True, text=True, check=True)
+            manifest = json.loads(updated.stdout)
+            self.assertNotEqual(first["patternRevision"], manifest["patternRevision"])
+            self.assertEqual(manifest["validation"]["seams"], 18)
+            artwork, = manifest["artwork"]["files"]
+            self.assertTrue((output/artwork["path"]).is_file())
+            self.assertTrue(artwork["path"].endswith(".ai.txt"))
+            self.assertTrue(artwork["name"].endswith(".ai"))
+            self.assertTrue((output/"LICENSE.txt").is_file())
+            self.assertIn("73.6 cm", (output/"index.html").read_text())
+            data = json.loads((output/"pattern.json").read_text())
+            self.assertEqual(data["panels"]["front_l"]["edges"]["hem"]["points"][0], [187,420])
+            self.assertEqual(data["panels"]["sleeve_l"]["edges"]["cuff"]["points"][0][1], 350)
+            self.assertTrue((output/"fit"/"offline-input.js").is_file())
 
     def test_rebuild_with_user_photo_and_config(self):
         with TemporaryDirectory() as temp:
