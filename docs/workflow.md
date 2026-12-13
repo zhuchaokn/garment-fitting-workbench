@@ -71,6 +71,8 @@ python -m workbench build my-jacket --out dist
 python -m workbench barn-jacket examples/barn-jacket --out dist-barn --text-assets
 ```
 
+试改肩部和袖围时，在款式目录的 `inputs/style.json` 调整胸围、净样肩宽、肩斜落差和袖山高度，再升版构建。构建会重算前后袖窿和袖山，并用同一份净样生成 A0 和 3D。对照两版时用同一人台、姿势、灯光和视角。
+
 开襟款默认显示「几何试穿预览」，按净样、人台尺寸和姿势装配衣身、袖片和领片。构建命令加 `--blender /path/to/blender --form reference --form tall-104 --frames 30` 可同时烘焙两个人台的垂臂与轻抬臂。Node.js 与 Blender 只在构建时运行。离线结果通过人台穿透检查后，网页显示「试穿结果」切换。衣身明显穿透时，烘焙失败并保留已有构建，几何试穿预览可单独构建和查看。纸样仍以原名下载。已构建的网页也可用 `python -m workbench bake --help` 补做对照。
 
 离线对照在构建时先用 JavaScript 求解衣身，再交给 Blender 在同一个人台上继续求解，适合观察局部垂感。先按缝线采样合并网格，再按净样面积与面料克重折算质量。领片、袋盖和包边继续依附衣身。离线烘焙不会改变 A0 纸样。交付参数变化时提升版本再构建。

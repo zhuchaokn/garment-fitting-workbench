@@ -182,11 +182,13 @@ class BuildTest(unittest.TestCase):
                        "--out", str(output), "--text-assets", "--json"]
             original = run(command, cwd=ROOT, capture_output=True, text=True, check=True)
             first = json.loads(original.stdout)
+            original_pattern = json.loads((output/"pattern.json").read_text())
             (Path(temporary)/"package.json").write_text('{"type":"module"}\n')
             support = run(["node", "tests/barn-support.mjs", str(output)],
                           cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(support.returncode, 0, support.stderr)
-            style.update(chestMm=736, bodyLengthMm=420, sleeveLengthMm=350, backCollarDepthMm=36)
+            style.update(chestMm=736, bodyLengthMm=420, sleeveLengthMm=350, backCollarDepthMm=36,
+                         shoulderSpanMm=265, shoulderDropMm=30, sleeveCapHeightMm=71)
             config.write_text(json.dumps(style))
             updated = run(command, cwd=ROOT, capture_output=True, text=True, check=True)
             manifest = json.loads(updated.stdout)
@@ -199,8 +201,15 @@ class BuildTest(unittest.TestCase):
             self.assertTrue((output/"LICENSE.txt").is_file())
             self.assertIn("73.6 cm", (output/"index.html").read_text())
             data = json.loads((output/"pattern.json").read_text())
+            front_edges = data["panels"]["front_l"]["edges"]
+            self.assertEqual(front_edges["shoulder"]["points"], [[57, 0], [132.5, 30]])
+            self.assertEqual(front_edges["arm"]["points"][0], [132.5, 30])
+            self.assertEqual(front_edges["neck"], original_pattern["panels"]["front_l"]["edges"]["neck"])
             self.assertEqual(data["panels"]["front_l"]["edges"]["hem"]["points"][0], [187,420])
-            self.assertEqual(data["panels"]["sleeve_l"]["edges"]["cuff"]["points"][0][1], 350)
+            sleeve_edges = data["panels"]["sleeve_l"]["edges"]
+            self.assertEqual(sleeve_edges["cap_front"]["points"][0][1], 71)
+            self.assertEqual(sleeve_edges["cap_back"]["points"][-1][1], 71)
+            self.assertEqual(sleeve_edges["cuff"]["points"][0][1], 350)
             self.assertTrue((output/"fit"/"offline-input.js").is_file())
             html = (output/"index.html").read_text()
             key = html.split('./fit/viewer.js?v=', 1)[1].split('"', 1)[0]

@@ -9,6 +9,7 @@ const { edges, style } = data;
 const frontCap = [...edges.sleeve.cap_front].reverse();
 const backCap = edges.sleeve.cap_back;
 const [shoulderNeck,shoulderTip] = edges.front.shoulder;
+const underarmY = edges.front.arm.at(-1)[1];
 let activeForm=defaultForm, scale=activeForm.height/980, heightOffset=0;
 let torso=createTorso(activeForm), shoulderArm=arm(1,'lift');
 let shoulderContour=createShoulderContour(activeForm);
@@ -47,11 +48,11 @@ export function body(x,y,side,isBack=false) {
   const armEdge=isBack?edges.back.arm:edges.front.arm;
   const sideEdge=isBack?edges.back.side:edges.front.side;
   const neck=isBack?edges.back.neck:edges.front.neck;
-  const width=y<26?137:y<153?sample(armEdge,fraction(armEdge,1,y))[0]
+  const width=y<shoulderTip[1]?shoulderTip[0]:y<underarmY?sample(armEdge,fraction(armEdge,1,y))[0]
     :sample(sideEdge,fraction(sideEdge,1,y))[0];
   const radial=clamp(x/width);
-  const radius=lerp(144,143,clamp((y-153)/(style.bodyLengthMm-153)))*style.chestMm/720;
-  const shoulderDepth=smooth((y-26)/65);
+  const radius=lerp(144,143,clamp((y-underarmY)/(style.bodyLengthMm-underarmY)))*style.chestMm/720;
+  const shoulderDepth=smooth((y-shoulderTip[1])/65);
   const across=lerp(x*.98,radius*Math.sin(radial*Math.PI/2),shoulderDepth);
   // Spread the open fronts across the chest and keep the shoulder neck point fixed.
   const openingWidth = 71 + 45*smooth(y/60);
@@ -67,7 +68,7 @@ export function body(x,y,side,isBack=false) {
   const roofGap=Math.max(0,802-shoulderY+heightOffset-shoulderContour(shoulderX,0)-roofClearance);
   const shoulderContact=smooth(shoulderT/.27)*(1-smooth((y-shoulderY)/76));
   const worldY=802-y+heightOffset-roofGap*shoulderContact;
-  const belowShoulder=y-26*clamp((x-57)/80);
+  const belowShoulder=y-shoulderY;
   // Both sides leave the shoulder along the same rounded roof.
   // Height falls quadratically with depth there, instead of pinching into a ridge.
   const neckRun = 57-x;
@@ -87,7 +88,7 @@ export function body(x,y,side,isBack=false) {
   const closeToNeck=1-smooth((x-41)/16);
   const neckBlendDepth=22+20*(1-smooth((x-24)/33));
   const throatWeight=(1-smooth((y-neckY)/neckBlendDepth))*closeToNeck;
-  const armDepth=radial**4*29*Math.sin(Math.PI*clamp((y-26)/127));
+  const armDepth=radial**4*29*Math.sin(Math.PI*clamp((y-shoulderTip[1])/(underarmY-shoulderTip[1])));
   let z=lerp(hemi*seamFlare+armDepth,throat,throatWeight);
   const formX=surfaceX/(formWidth+4);
   const shoulderWeight=smooth(belowShoulder/22);
@@ -111,28 +112,38 @@ export function body(x,y,side,isBack=false) {
 
 export function makeSleeve(side,pose) {
   const a=arm(side,pose,activeForm.shoulderWidth,scale);
-  const [rightCuff,leftCuff]=edges.sleeve.cuff;
-  const crown=body(137,26,side);
+  const [backCuff,frontCuff]=edges.sleeve.cuff;
+  const frontUnderarm=frontCap.at(-1), backUnderarm=backCap.at(-1);
+  const capBaseY=frontUnderarm[1], cuffY=frontCuff[1];
+  const crown=body(...shoulderTip,side);
   return (x,y)=>{
-    const u=clamp((y-75)/(style.sleeveLengthMm-75));
-    const center=lerp(0,(leftCuff[0]+rightCuff[0])/2,u);
+    const along=(y-capBaseY)/(cuffY-capBaseY);
+    const u=clamp(along);
+    const frontEdge=lerp(frontUnderarm[0],frontCuff[0],u);
+    const backEdge=lerp(backUnderarm[0],backCuff[0],u);
+    const center=lerp(0,(frontCuff[0]+backCuff[0])/2,u);
     const isFront=x<=center;
     const cap=isFront?frontCap:backCap;
     const armEdge=isFront?edges.front.arm:edges.back.arm;
     const capX=cap.at(-1)[0];
-    const cuffX=isFront?leftCuff[0]:rightCuff[0];
-    const capRatio=clamp((x-center)/(lerp(capX,cuffX,u)-center));
+    const capRatio=clamp((x-center)/((isFront?frontEdge:backEdge)-center));
     const paperT=fraction(cap,0,capX*capRatio);
     const capY=sample(cap,paperT)[1];
     const [bx,by]=sample(armEdge,paperT);
     const seam=body(bx,by,side,!isFront);
-    const progress=clamp((y-capY)/(style.sleeveLengthMm-capY));
+    const progress=clamp((y-capY)/(cuffY-capY));
     const angle=capRatio*Math.PI*(isFront?1:-1);
-    const axial=lerp(49+capRatio*52,style.sleeveLengthMm+12,progress);
-    const radius=lerp(45,28,progress);
-    const circular=radius*Math.cos(angle);
+    const section=smooth(2*u);
+    const capAxis=lerp(49+capRatio*52,cuffY+12,progress);
+    const axial=lerp(capAxis,lerp(101,cuffY+12,along),section);
+    // Both underarm rails are net sewing lines. Their section width becomes
+    // the circumference when they meet on the same side of the arm.
+    const radius=(backEdge-frontEdge)/(2*Math.PI);
+    const capRadius=Math.max(radius,armRadius(axial,scale)+14);
+    const tubeRadius=lerp(capRadius,radius,section);
+    const circular=tubeRadius*Math.cos(angle);
     const tube=[a.shoulder[0]+a.dx*axial+a.rx*circular,
-                a.shoulder[1]+a.dy*axial+a.ry*circular,radius*Math.sin(angle)];
+                a.shoulder[1]+a.dy*axial+a.ry*circular,tubeRadius*Math.sin(angle)];
     const blend=smooth(progress/.38);
     if (x===0&&y===0) return crown;
     return between(seam,tube,blend);

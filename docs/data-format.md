@@ -81,7 +81,7 @@
 
 | 文件 | 用途 |
 | --- | --- |
-| `style.json` | 款式 ID、名称、尺码标签、成衣胸围、衣长、袖长、前后领深和领角长度。尺寸均用毫米，支持范围见 [版式参数](../workbench/barn_jacket/draft.py)。 |
+| `style.json` | 款式 ID、名称、尺码标签、成衣胸围、衣长、袖长、前后领深和领角长度。`shoulderSpanMm` 是净样两侧肩端的横向总宽，`shoulderDropMm` 是肩颈点到肩端的落差，`sleeveCapHeightMm` 是袖山顶到两侧腋点连线的高度，默认分别为 274、26、75 mm。袖山按前后袖窿净长重算。尺寸均用毫米，支持范围见 [版式参数](../workbench/barn_jacket/draft.py)。 |
 | `mannequins.json` | 基准人台 `reference` 与可选型号 `presets`。每个人台填写六项毫米尺寸。 |
 | `quilting.json` | 斜向菱格的宽度、角度和布面颜色。 |
 | `release.json` | 当前 `version` 和可选的历史修订号。 |

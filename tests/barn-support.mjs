@@ -5,9 +5,16 @@ import { pathToFileURL } from 'node:url';
 const asset = path => pathToFileURL(resolve(process.argv[2], path));
 const { project } = await import(asset('project.js'));
 const { default: garment } = await import(asset('fit/barn-data.js'));
-const { body, setSeedForm } = await import(asset('fit/shell-seed.js'));
+const { body, makeSleeve, setSeedForm } = await import(asset('fit/shell-seed.js'));
 const { createFormDistance } = await import(asset('fit/mannequin.js'));
 const [[neckX, neckY], [tipX, tipY]] = garment.edges.front.shoulder;
+const [[frontCuff], [frontUnderarm, capBaseY]] = garment.edges.sleeve.under_front;
+const [[backUnderarm], [backCuff, cuffY]] = garment.edges.sleeve.under_back;
+const midSleeveY = (capBaseY + cuffY) / 2;
+const frontEdge = (frontUnderarm + frontCuff) / 2;
+const backEdge = (backUnderarm + backCuff) / 2;
+const sleeveCenter = (frontCuff + backCuff) / 4;
+const separation = (a, b) => Math.hypot(...a.map((value, axis) => value - b[axis]));
 
 for (const form of [project.mannequin, ...project.mannequinPresets]) {
   for (const pose of ['lift', 'rest']) {
@@ -24,5 +31,12 @@ for (const form of [project.mannequin, ...project.mannequinPresets]) {
     const [cx, cy, cz] = body(30, 110, 1);
     assert(distance(cy)(cx, cz) > 0, label + ' chest penetrates the form');
     assert(distance(cy)(cx, cz - 26) < 0, label + ' chest floats in front of the form');
+    const sleeve = makeSleeve(1, pose);
+    const front = sleeve(frontEdge, midSleeveY);
+    const back = sleeve(backEdge, midSleeveY);
+    const opposite = sleeve(sleeveCenter, midSleeveY);
+    assert(separation(front, back) < 1e-6, label + ' sleeve underarm seam is open');
+    assert(Math.abs(separation(front, opposite) * Math.PI - (backEdge - frontEdge)) < 1e-6,
+      label + ' sleeve section does not follow the pattern circumference');
   }
 }

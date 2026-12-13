@@ -14,11 +14,13 @@ import re
 STYLE_DEFAULTS = {
     "id": "barn-jacket-100", "title": "斜向绗棉外套", "size": "童装 100 码",
     "chestMm": 720, "bodyLengthMm": 415, "sleeveLengthMm": 345,
+    "shoulderSpanMm": 274, "shoulderDropMm": 26, "sleeveCapHeightMm": 75,
     "backCollarDepthMm": 34, "frontCollarDepthMm": 35, "cornerLeadMm": 12,
 }
 
 STYLE_RANGES = {
     "chestMm": (680, 760), "bodyLengthMm": (385, 440), "sleeveLengthMm": (315, 370),
+    "shoulderSpanMm": (248, 288), "shoulderDropMm": (20, 36), "sleeveCapHeightMm": (65, 85),
     "backCollarDepthMm": (24, 42), "frontCollarDepthMm": (24, 45), "cornerLeadMm": (5, 18),
 }
 
@@ -88,9 +90,14 @@ def make_draft(project, output):
     opening_top=(-14,52)
     neck_f = resample([opening_top,*curve((0,52),(25,52),(51,35),(57,0),72)])
     neck_b = resample(curve((0,18),(26,18),(46,12),(57,0),72))
-    shoulder = [(57,0),(137,26)]
-    arm_f = resample(curve((137,26),(131,69),(147,145),(180+width_delta,153),72))
-    arm_b = resample(curve((137,26),(137,74),(151,142),(180+width_delta,153),72))
+    span = style["shoulderSpanMm"]
+    tip = (span/2 if span%2 else span//2, style["shoulderDropMm"])
+    shoulder_shift, drop_shift = tip[0]-137, tip[1]-26
+    shoulder = [(57,0),tip]
+    arm_f = resample(curve(tip,(131+shoulder_shift,69+drop_shift),(147+shoulder_shift/2,145),
+                           (180+width_delta,153),72))
+    arm_b = resample(curve(tip,(137+shoulder_shift,74+drop_shift),(151+shoulder_shift/2,142),
+                           (180+width_delta,153),72))
     side = curve((180+width_delta,153),(177+width_delta,lower_y(225)),
                  (181+width_delta,lower_y(359)),(183+width_delta,body_length))
     corner = curve((2,body_length),(-8,body_length),(-14,body_length-7),(-14,body_length-16),12)
@@ -104,8 +111,12 @@ def make_draft(project, output):
     }
     back = {key+'_l':val for key,val in back_half.items() if key != 'fold'}
     back.update({key+'_r':mirror(val[::-1]) for key,val in reversed(back_half.items()) if key != 'fold'})
-    cap_f = calibrate(lambda w:resample(curve((0,0),(-.59*w,0),(-.65*w,71),(-w,75),72)), length(arm_f)+.8, 50, 155)
-    cap_b = calibrate(lambda w:resample(curve((0,0),(.54*w,1),(.72*w,73),(w,75),72)), length(arm_b)+.8, 50, 155)
+    cap_height = style["sleeveCapHeightMm"]
+    cap_scale = cap_height/75
+    cap_f = calibrate(lambda w:resample(curve((0,0),(-.59*w,0),(-.65*w,71*cap_scale),(-w,cap_height),72)),
+                      length(arm_f)+.8, 50, 155)
+    cap_b = calibrate(lambda w:resample(curve((0,0),(.54*w,cap_scale),(.72*w,73*cap_scale),(w,cap_height),72)),
+                      length(arm_b)+.8, 50, 155)
     under_f, under_b = cap_f[-1], cap_b[-1]
     cuff_center = (under_f[0]+under_b[0])/2
     cuff_f, cuff_b = (cuff_center-87,sleeve_length),(cuff_center+87,sleeve_length)
