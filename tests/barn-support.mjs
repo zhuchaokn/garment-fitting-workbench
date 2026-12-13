@@ -6,7 +6,8 @@ const asset = path => pathToFileURL(resolve(process.argv[2], path));
 const { project } = await import(asset('project.js'));
 const { default: garment } = await import(asset('fit/barn-data.js'));
 const { body, makeSleeve, setSeedForm } = await import(asset('fit/shell-seed.js'));
-const { createFormDistance } = await import(asset('fit/mannequin.js'));
+const { createFormDistance, createFormSurfaceDistance, createMannequin } = await import(asset('fit/mannequin.js'));
+const { Scene } = await import(asset('fit/three.module.js'));
 const [[neckX, neckY], [tipX, tipY]] = garment.edges.front.shoulder;
 const [[frontCuff], [frontUnderarm, capBaseY]] = garment.edges.sleeve.under_front;
 const [[backUnderarm], [backCuff, cuffY]] = garment.edges.sleeve.under_back;
@@ -15,6 +16,16 @@ const frontEdge = (frontUnderarm + frontCuff) / 2;
 const backEdge = (backUnderarm + backCuff) / 2;
 const sleeveCenter = (frontCuff + backCuff) / 4;
 const separation = (a, b) => Math.hypot(...a.map((value, axis) => value - b[axis]));
+
+const mannequin = createMannequin(new Scene());
+mannequin.rebuild(project.mannequin, 'lift');
+const surfaceDistance = createFormSurfaceDistance(project.mannequin, 'lift');
+const vertices = mannequin.group.children[0].geometry.attributes.position;
+assert(vertices.count > 1_000);
+for (let i = 0; i < vertices.count; i += 101) {
+  assert(Math.abs(surfaceDistance(vertices.getX(i), vertices.getY(i), vertices.getZ(i))) < .001,
+    'inspection surface disagrees with the rendered mannequin');
+}
 
 for (const form of [project.mannequin, ...project.mannequinPresets]) {
   for (const pose of ['lift', 'rest']) {

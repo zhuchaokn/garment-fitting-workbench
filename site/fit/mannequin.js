@@ -1,6 +1,6 @@
 import * as THREE from './three.module.js';
 import {arm,armRadius,createTorso,createShoulderContour,makeProfile} from './body-form.js';
-import {buildFormSurface} from './form-surface.js';
+import {buildFormSurface,createFormGrid,sampleFormGrid} from './form-surface.js';
 
 const headProfile=makeProfile([
   [833,8,13,14],[839,27,31,16],[850,40,42,12],[864,49,49,8],[882,55,54,4],
@@ -71,12 +71,16 @@ export function createFormDistance(form,pose){
   };
 }
 
-function buildCottonForm(form,pose){
+function formBounds(form,pose){
   const scale=form.height/980;
   const a=arm(1,pose,form.shoulderWidth,scale);
   const span=Math.max(form.shoulderWidth/2+Math.abs(a.dx)*a.end+20,form.hipSize*.22);
   const depth=Math.max(form.hipSize,form.chestSize)*.175+13;
-  return buildFormSurface(createFormDistance(form,pose),[[-span,span],[6*scale-9,form.height+8],[-depth,depth]]);
+  return [[-span,span],[6*scale-9,form.height+8],[-depth,depth]];
+}
+
+export function createFormSurfaceDistance(form,pose){
+  return sampleFormGrid(createFormGrid(createFormDistance(form,pose),formBounds(form,pose)));
 }
 
 export function createMannequin(scene){
@@ -89,7 +93,7 @@ export function createMannequin(scene){
   function rebuild(form,pose){
     const next=[pose,form.height,form.shoulderWidth,form.chestSize,form.waistSize,form.hipSize,form.neckSize].join('/');
     if(signature===next)return;
-    const geometry=buildCottonForm(form,pose);
+    const geometry=buildFormSurface(createFormDistance(form,pose),formBounds(form,pose));
     signature=next;
     for(const child of group.children)child.geometry.dispose();
     group.clear();

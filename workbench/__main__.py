@@ -6,6 +6,7 @@ import sys
 import tempfile
 
 from .config import load_config, load_json
+from .barn_jacket.inspect import inspect_site, REGIONS
 from .mesh import compile_pattern
 from .pattern import InputError, validate
 from .printouts import generate_ai, generate_pngs
@@ -72,6 +73,13 @@ def main():
     barn.add_argument("--pose", action="append", choices=("lift","rest"))
     barn.add_argument("--frames", type=int, default=36)
     barn.add_argument("--json", action="store_true")
+    inspect = commands.add_parser("inspect-fit", help="Check a built barn-jacket preview for mannequin penetration.")
+    inspect.add_argument("site", type=Path)
+    inspect.add_argument("--form", action="append", help="Mannequin ID. Repeat to select several; defaults to all.")
+    inspect.add_argument("--pose", action="append", choices=("lift", "rest"))
+    inspect.add_argument("--region", action="append", choices=REGIONS)
+    inspect.add_argument("--tolerance-mm", type=float, default=.5)
+    inspect.add_argument("--report", type=Path)
     bake = commands.add_parser("bake", help="Bake supported poses with Blender for a built static workbench.")
     bake.add_argument("site", type=Path)
     bake.add_argument("--material", type=Path, required=True)
@@ -82,6 +90,10 @@ def main():
     args = cli.parse_args()
     json_build = args.command in ("build","barn-jacket") and args.json
     try:
+        if args.command == "inspect-fit":
+            report = inspect_site(args.site.resolve(), args.form, args.pose, args.region, args.tolerance_mm)
+            emit_report(report, args.report)
+            return 0 if report["ok"] else 1
         if args.command == "barn-jacket":
             from .barn_jacket.build import build as build_barn
             project, output = args.project.resolve(), args.out.resolve()

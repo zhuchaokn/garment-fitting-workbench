@@ -19,7 +19,7 @@ bash scripts/run_tests.sh
 | 检查 | 覆盖 |
 | --- | --- |
 | `scripts/check_doc_paths.py` | 文档中的本地链接和正文中可识别的仓库路径 |
-| `tests/test_workbench.py` | 净缝线的长度、剪口顺序与覆盖，配置、参考图和构建产物 |
+| `tests/test_workbench.py` | 净缝线、配置、参考图、构建产物，以及开襟款无穿透和有穿透的命令回归 |
 | 示例构建 | 从童装输入生成网页、网格、试穿配置、验证报告、构建清单和可下载的 A0 `.ai` 纸样 |
 | `tests/simulation.test.js` | 垂臂和轻抬臂的网格与缝点、面料参数以及八步平面缝制图 |
 | `tests/barn-support.mjs` | 开襟款的肩缝与胸前间隙，覆盖示例人台的两种姿势 |

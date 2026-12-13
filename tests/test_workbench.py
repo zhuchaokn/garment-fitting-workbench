@@ -187,6 +187,25 @@ class BuildTest(unittest.TestCase):
             support = run(["node", "tests/barn-support.mjs", str(output)],
                           cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(support.returncode, 0, support.stderr)
+            inspect = [sys.executable, "-m", "workbench", "inspect-fit", str(output),
+                       "--form", "reference"]
+            shoulder = run(inspect + ["--pose", "lift", "--region", "shoulder"],
+                           cwd=ROOT, capture_output=True, text=True)
+            self.assertEqual(shoulder.returncode, 0, shoulder.stderr or shoulder.stdout)
+            clear = json.loads(shoulder.stdout)
+            self.assertTrue(clear["ok"])
+            self.assertTrue(clear["runs"][0]["regions"])
+            self.assertEqual({row["region"] for row in clear["runs"][0]["regions"]}, {"shoulder"})
+            rest = run(inspect + ["--pose", "rest", "--region", "lower-bodice"],
+                       cwd=ROOT, capture_output=True, text=True)
+            self.assertEqual(rest.returncode, 1, rest.stderr or rest.stdout)
+            flagged = json.loads(rest.stdout)
+            self.assertFalse(flagged["ok"])
+            self.assertEqual(flagged["patternRevision"], first["patternRevision"])
+            worst = max(flagged["runs"][0]["regions"], key=lambda row: row["maxPenetrationMm"])
+            self.assertGreater(worst["maxPenetrationMm"], 5)
+            self.assertGreater(worst["penetratingSamples"], 0)
+            self.assertEqual(len(worst["worst"]["paperMm"]), 2)
             style.update(chestMm=736, bodyLengthMm=420, sleeveLengthMm=350, backCollarDepthMm=36,
                          shoulderSpanMm=265, shoulderDropMm=30, sleeveCapHeightMm=71)
             config.write_text(json.dumps(style))
