@@ -26,7 +26,7 @@ let snapshots={};
 function updateFitSource(){
   const entry=snapshots[formSelect.value+'/'+poseEl.value];
   fitSource.options[1].disabled=!entry;
-  if(!entry)fitSource.value='browser';
+  if(!entry)fitSource.value='preview';
   return entry;
 }
 const fitStatus=document.querySelector('#fit-status');
@@ -233,7 +233,7 @@ function boot() {
     targets.set(key,{mesh,label:(side===1?'穿着者左侧':'穿着者右侧')+' '+label});
     clothing.add(mesh);
   }
-  let simulationRun=0;
+  let fitRun=0;
   function buildClothing(){
     for(const child of clothing.children){
       child.traverse(item=>{if(item.geometry&&item.geometry!==buttonGeometry)item.geometry.dispose();});
@@ -242,12 +242,11 @@ function boot() {
     targets.clear();
     markers.clear();
     settledDrape=undefined;
-    const run=++simulationRun;
+    const run=++fitRun;
     activeForm=forms.get(formSelect.value)??defaultForm;
     heightOffset=792*(activeForm.height-defaultForm.height)/980;
     setSeedForm(activeForm,poseEl.value);
     formSummary.textContent=(activeForm.height/10)+' cm 人台 · 胸围 '+(activeForm.chestSize/10)+' cm · 胸松量 '+((data.style.chestMm-activeForm.chestSize)/10)+' cm';
-    fitStatus.textContent='布料正在落稳…';
     document.querySelector('#mark').disabled=true;
     notes.reset();
     form.rebuild(activeForm,poseEl.value);
@@ -261,8 +260,7 @@ function boot() {
       addTarget(side,'back','后片',back);
       addTarget(side,'sleeve','袖片',surface(mesh.sleeve,sleeve,quilt));
     }
-    const drape=simulateShell(targets,data.shellSeams,activeForm,poseEl.value,openJacketGuide);
-    function complete(message){
+    function complete(message,drape){
       settledDrape=drape;
       finishClothing();
       document.querySelector('#mark').disabled=false;
@@ -270,22 +268,6 @@ function boot() {
       renderer.shadowMap.needsUpdate=true;
       render();
     }
-    let steps=0;
-    function settle(){
-      if(run!==simulationRun)return;
-      for(let i=0;i<8;i++)drape.step();
-      steps+=8;
-      if(steps===72)drape.closeSeams();
-      drape.update();
-      renderer.shadowMap.needsUpdate=true;
-      if(steps<72){
-        render();
-        requestAnimationFrame(settle);
-        return;
-      }
-      complete('布料已落稳');
-    }
-
     const offline=updateFitSource();
     if(fitSource.value==='blender'&&offline){
       fitStatus.textContent='正在读取 Blender 结果…';
@@ -295,18 +277,18 @@ function boot() {
           return response.json();
         })
         .then(snapshot=>{
-          if(run!==simulationRun)return;
+          if(run!==fitRun)return;
+          const drape=simulateShell(targets,data.shellSeams,activeForm,poseEl.value,openJacketGuide);
           drape.useSnapshot(snapshot.panels);
-          complete('Blender 离线结果 · '+offline.frames+' 帧');
+          complete('Blender 离线结果 · '+offline.frames+' 帧',drape);
         })
         .catch(()=>{
-          if(run!==simulationRun)return;
-          fitSource.value='browser';
-          fitStatus.textContent='离线结果读取失败，正在用浏览器求解…';
-          requestAnimationFrame(settle);
+          if(run!==fitRun)return;
+          fitSource.value='preview';
+          complete('离线结果读取失败，已切回几何试穿预览');
         });
     }else{
-      requestAnimationFrame(settle);
+      complete('几何试穿预览');
     }
   }
 
@@ -331,7 +313,8 @@ function boot() {
         piping(hemBack.map(([x,y])=>assembledBody(x,y,side,true)),2.5,trim),
         piping(Array.from({length:49},(_,i)=>{
           const [x,y]=sample(edges.sleeve.cuff,i/48);
-          return settledDrape.sample(side+':sleeve',x,y,sleeve(x,y));
+          const seed=sleeve(x,y);
+          return settledDrape?.sample(side+':sleeve',x,y,seed)??seed;
         }),2.6,trim));
       const pocket=data.pieces['07'].net.map(([x,y])=>clothPos(x+pocketX,y+pocketY,side,4.4));
       const flap=data.pieces['08'].net.map(([x,y])=>flapPos(x+flapX,y+flapY,side,.8));
@@ -439,7 +422,7 @@ function boot() {
       yaw=view.yaw; pitch=view.pitch; zoom=view.zoom;
       poseEl.value=view.pose; lightEl.value=view.light; modelEl.checked=view.model;
       formSelect.value=forms.has(view.mannequin)?view.mannequin:'reference';
-      fitSource.value=view.source==='blender'?'blender':'browser';
+      fitSource.value=view.source==='blender'?'blender':'preview';
       form.group.visible=modelEl.checked;
       for(const button of document.querySelectorAll('[data-view]'))button.setAttribute('aria-pressed','false');
       buildClothing();
@@ -475,7 +458,7 @@ function boot() {
   });
   document.querySelector('#reset').addEventListener('click',()=>{
     notes.reset();
-    poseEl.value='lift'; formSelect.value='reference'; fitSource.value='browser'; lightEl.value='soft'; modelEl.checked=true; form.group.visible=true;
+    poseEl.value='lift'; formSelect.value='reference'; fitSource.value='preview'; lightEl.value='soft'; modelEl.checked=true; form.group.visible=true;
     yaw=-.24; pitch=.055;
     for(const button of document.querySelectorAll('[data-view]'))button.setAttribute('aria-pressed','false');
     toggleDetail(false); buildClothing(); lightEl.dispatchEvent(new Event('change'));
