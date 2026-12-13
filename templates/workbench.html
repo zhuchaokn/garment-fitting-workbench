@@ -30,7 +30,8 @@
     </div>
     <aside class="settings">
       <h3>试穿设置</h3>
-      <p class="form-reference">$body_height cm 软体人台 · $material_name</p>
+      <p class="form-reference"><span id="form-height">$body_height cm</span> 软体人台 · $material_name</p>
+      <label class="select" for="mannequin-preset"$mannequin_hidden>人台型号<select id="mannequin-preset">$mannequin_options</select></label>
       <label class="select" for="pose">姿势<select id="pose"><option value="rest"$rest_selected>自然垂臂</option><option value="lift"$lift_selected>轻抬臂</option></select></label>
       <label class="select" for="palette">显示<select id="palette"><option value="fabric">布面</option><option value="panels">裁片与缝线</option><option value="strain">网格伸长</option></select></label>
       <label class="select" for="light-preset">灯光<select id="light-preset"><option value="soft">试衣柔光</option><option value="collar">领口侧光</option></select></label>
@@ -56,15 +57,15 @@
       </div>
       <div class="form-fields">
         <div class="field"><label for="shoulder-width">人台肩宽</label><output id="shoulder-width-value" for="shoulder-width">$shoulder_output cm</output>
-          <input id="shoulder-width" type="range" min="$shoulder_min" max="$shoulder_max" step=".5" value="$shoulder_value"></div>
+          <input id="shoulder-width" type="range" min="$shoulder_min" max="$shoulder_max" step=".1" value="$shoulder_value"></div>
         <div class="field"><label for="chest-size">人台胸围</label><output id="chest-size-value" for="chest-size">$chest_output cm</output>
-          <input id="chest-size" type="range" min="$chest_min" max="$chest_max" step=".5" value="$chest_value"></div>
+          <input id="chest-size" type="range" min="$chest_min" max="$chest_max" step=".1" value="$chest_value"></div>
         <div class="field"><label for="waist-size">人台腰围</label><output id="waist-size-value" for="waist-size">$waist_output cm</output>
-          <input id="waist-size" type="range" min="$waist_min" max="$waist_max" step=".5" value="$waist_value"></div>
+          <input id="waist-size" type="range" min="$waist_min" max="$waist_max" step=".1" value="$waist_value"></div>
         <div class="field"><label for="hip-size">人台臀围</label><output id="hip-size-value" for="hip-size">$hip_output cm</output>
-          <input id="hip-size" type="range" min="$hip_min" max="$hip_max" step=".5" value="$hip_value"></div>
+          <input id="hip-size" type="range" min="$hip_min" max="$hip_max" step=".1" value="$hip_value"></div>
         <div class="field"><label for="neck-size">人台颈围</label><output id="neck-size-value" for="neck-size">$neck_output cm</output>
-          <input id="neck-size" type="range" min="$neck_min" max="$neck_max" step=".5" value="$neck_value" aria-describedby="neck-help"></div>
+          <input id="neck-size" type="range" min="$neck_min" max="$neck_max" step=".1" value="$neck_value" aria-describedby="neck-help"></div>
         <p id="neck-help">$neck_help</p>
       </div>
       <label class="support"><input id="shoulder" type="checkbox" checked>肩部支撑</label>

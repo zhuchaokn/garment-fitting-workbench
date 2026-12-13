@@ -12,6 +12,7 @@
 | `photos[]` | 数组 | 每项给 `image`、`label`、`alt`，可选 `preview`；技术示意可用 `generated` |
 | `printHelp`、`neckHelp`、`sewing[]` | 文本 | 打印说明、颈围说明和制作要点 |
 | `mannequin` | mm | `height` 身高、`shoulderWidth` 肩宽、`chestSize` 胸围、`waistSize` 腰围、`hipSize` 臀围、`neckSize` 颈围 |
+| `mannequinPresets[]` | 数组、mm | 可选人台型号。每项提供唯一 `id`、显示名 `label` 和与 `mannequin` 相同的六项尺寸。`reference` 指向基准人台，由页面生成。 |
 | `plaid` | mm、颜色 | `style` 可选 `solid` 或 `plaid`，`width/height` 重复间距，`firstX/firstY` 对格偏移，`baseColor/lineColor` 支持六位十六进制 |
 | `plaid.warpGapMm/warpWidthMm` | mm | 经向双线的间距和线宽 |
 | `plaid.weftGapMm/weftWidthMm` | mm | 纬向双线的间距和线宽 |
